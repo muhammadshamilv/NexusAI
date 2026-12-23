@@ -3,5 +3,7 @@ name = "nexus-ml"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "gliner>=0.2.30",
+    "protobuf>=7.37.1",
     "ultralytics>=8.4.254",
 ]
