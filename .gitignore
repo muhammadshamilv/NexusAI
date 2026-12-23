@@ -2,7 +2,8 @@
 .env
 
 # data, videos and model weights (too big, and not for Git)
-data/
+/data/
+/ml/data/
 *.mp4
 *.mov
 *.avi
