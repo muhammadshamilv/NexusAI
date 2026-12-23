@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "colours": ["black", "blue", "brown", "green", "grey", "orange", "pink", "purple", "red", "white", "yellow", "mixed", "unknown"],
+  "object_classes": ["person", "backpack", "handbag", "suitcase", "bicycle", "car", "motorcycle", "bus", "truck"],
+  "upper_types": ["hoodie", "jacket", "shirt", "other", "unknown"],
+  "lower_types": ["trousers", "shorts", "skirt_or_dress", "unknown"],
+  "carried": ["backpack", "bag", "none", "unknown"],
+  "headwear": ["helmet", "hat", "none", "unknown"],
+  "actions": ["arrive", "enter", "leave", "carry", "run", "ride", "drive", "break", "threaten", "take"],
+  "synonyms": { "rucksack": "backpack", "motorbike": "motorcycle", "bike": "motorcycle", "gray": "grey", "navy": "blue" }
+}

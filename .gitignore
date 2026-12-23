@@ -1,0 +1,19 @@
+# secrets and settings
+.env
+
+# data, videos and model weights (too big, and not for Git)
+data/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.pt
+*.pth
+*.onnx
+
+# tools and caches
+node_modules/
+__pycache__/
+.venv/
+mlruns/
+.DS_Store
