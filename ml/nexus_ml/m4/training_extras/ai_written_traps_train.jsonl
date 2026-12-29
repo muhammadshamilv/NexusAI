@@ -1,0 +1,168 @@
+{"tokens": ["She", "left", "holding", "a", "brown", "paper", "bag", "."], "labels": ["O", "B-ACTION", "O", "O", "B-COLOUR", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["She", "was", "carrying", "a", "white", "paper", "bag", "with", "a", "logo", "on", "it", "."], "labels": ["O", "O", "B-ACTION", "O", "B-COLOUR", "O", "B-OBJECT", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "cashier", "handed", "him", "a", "plastic", "bag", "and", "he", "put", "the", "money", "inside", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O", "B-OBJECT", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "holding", "a", "folded", "paper", "in", "his", "left", "hand", "."], "labels": ["O", "O", "O", "O", "O", "B-OBJECT", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["I", "saw", "him", "take", "a", "small", "envelope", "out", "of", "his", "pocket", "."], "labels": ["O", "O", "O", "B-ACTION", "O", "O", "B-OBJECT", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "black", "backpack", "and", "a", "blue", "paper", "bag", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-OBJECT", "O", "O", "B-COLOUR", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["The", "paper", "bag", "looked", "empty", "."], "labels": ["O", "O", "B-OBJECT", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "carried", "the", "money", "in", "a", "brown", "bag", "."], "labels": ["O", "B-ACTION", "O", "O", "O", "O", "B-COLOUR", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "walked", "in", "with", "a", "paper", "bag", "under", "his", "arm", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O", "O", "B-OBJECT", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["There", "was", "a", "note", "written", "on", "a", "piece", "of", "paper", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "took", "the", "package", "and", "walked", "towards", "the", "door", "."], "labels": ["O", "B-ACTION", "O", "B-OBJECT", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["She", "carried", "a", "red", "shopping", "bag", "over", "her", "shoulder", "."], "labels": ["O", "B-ACTION", "O", "B-COLOUR", "O", "B-OBJECT", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "carrying", "a", "paper", "bag", "and", "a", "grey", "suitcase", "."], "labels": ["O", "O", "B-ACTION", "O", "O", "B-OBJECT", "O", "O", "B-COLOUR", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["I", "think", "there", "was", "an", "envelope", "or", "a", "paper", "bag", "."], "labels": ["O", "O", "O", "O", "O", "B-OBJECT", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "gave", "the", "clerk", "a", "thick", "envelope", "."], "labels": ["O", "O", "B-PERSON", "I-PERSON", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["The", "money", "was", "in", "a", "paper", "bag", ",", "not", "in", "a", "suitcase", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-OBJECT", "O", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "left", "the", "paper", "bag", "on", "the", "counter", "."], "labels": ["O", "B-ACTION", "O", "O", "B-OBJECT", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["She", "took", "a", "black", "handbag", "from", "the", "table", "."], "labels": ["O", "B-ACTION", "O", "B-COLOUR", "B-OBJECT", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["She", "had", "a", "black", "button", "up", "shirt", "on", "today", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "O", "B-CLOTHING", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["She", "had", "on", "a", "white", "button", "down", "shirt", "with", "the", "top", "two", "buttons", "undone", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "jacket", "had", "silver", "buttons", "and", "a", "zip", "."], "labels": ["O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Wearing", "a", "dark", "button", "up", "shirt", "and", "jeans", "."], "labels": ["O", "O", "O", "O", "O", "B-CLOTHING", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "blue", "collared", "shirt", "and", "grey", "trousers", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "B-CLOTHING", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "long", "sleeve", "shirt", "with", "a", "pocket", "on", "the", "chest", "."], "labels": ["O", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["His", "coat", "was", "unbuttoned", "at", "the", "top", "."], "labels": ["O", "B-CLOTHING", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "green", "button", "up", "jacket", "with", "two", "pockets", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "O", "B-CLOTHING", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Black", "button", "down", "shirt", ",", "sleeves", "rolled", "up", "."], "labels": ["B-COLOUR", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "top", "buttons", "of", "his", "shirt", "were", "open", "."], "labels": ["O", "O", "O", "O", "O", "B-CLOTHING", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "red", "hoodie", "with", "the", "hood", "up", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "in", "a", "black", "jacket", "with", "a", "high", "collar", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["She", "wore", "a", "pink", "top", "with", "short", "sleeves", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "light", "blue", "top", "and", "black", "shorts", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "thick", "black", "coat", "with", "a", "fur", "collar", "."], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "white", "dress", "shirt", "and", "black", "dress", "trousers", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "B-CLOTHING", "O", "B-COLOUR", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "wore", "a", "red", "dress", "and", "a", "black", "jacket", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "pea", "coat", "of", "some", "sort", "."], "labels": ["O", "O", "B-CLOTHING", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "leather", "jacket", "with", "a", "zip", "down", "the", "front", "."], "labels": ["O", "O", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "grey", "hoodie", "under", "a", "black", "jacket", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "plaid", "shirt", "and", "brown", "boots", "."], "labels": ["O", "O", "B-CLOTHING", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "green", "polo", "shirt", "with", "a", "small", "logo", "."], "labels": ["O", "B-COLOUR", "O", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "grey", "jacket", "over", "a", "red", "under", "shirt", "."], "labels": ["O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "white", "undershirt", "showed", "at", "his", "wrists", "."], "labels": ["O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["I", "think", "there", "was", "a", "grey", "shirt", "underneath", "."], "labels": ["O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "dark", "coat", "over", "a", "lighter", "sweater", "."], "labels": ["O", "O", "B-CLOTHING", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "black", "sweater", "under", "a", "brown", "coat", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "wore", "a", "blue", "scarf", "under", "her", "coat", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "yellow", "vest", "over", "a", "long", "sleeve", "shirt", "."], "labels": ["O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "white", "T", "-", "shirt", "under", "his", "jacket", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "O", "B-CLOTHING", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "black", "suit", "with", "a", "white", "shirt", "and", "a", "red", "tie", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "tan", "trench", "coat", "with", "a", "belt", "hanging", "loose", "."], "labels": ["O", "B-COLOUR", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "ring", "on", "his", "left", "hand", "and", "a", "black", "jacket", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "had", "a", "silver", "necklace", "and", "a", "red", "scarf", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "watch", "on", "his", "right", "wrist", "and", "a", "grey", "hoodie", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["Two", "rings", "on", "his", "left", "index", "finger", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "black", "gloves", "and", "a", "black", "hat", "."], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "wore", "glasses", "and", "a", "blue", "cap", "."], "labels": ["O", "O", "B-CLOTHING", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "cuff", "links", "and", "a", "white", "shirt", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "black", "mask", "over", "his", "face", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "gold", "earring", "and", "a", "green", "jacket", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "brown", "belt", "and", "black", "shoes", "."], "labels": ["O", "B-COLOUR", "B-CLOTHING", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "put", "his", "hand", "inside", "his", "jacket", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "kept", "one", "hand", "in", "his", "coat", "the", "whole", "time", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-CLOTHING", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "banker", "was", "putting", "the", "money", "in", "a", "bag", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "put", "the", "money", "in", "his", "pocket", "and", "left", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "B-ACTION", "O"], "source": "ai-traps"}
+{"tokens": ["He", "looked", "down", "and", "put", "his", "hand", "in", "his", "pocket", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "held", "his", "right", "hand", "over", "his", "chest", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "ran", "out", "of", "the", "bank", "holding", "a", "bag", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "O", "B-PLACE", "I-PLACE", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "counted", "the", "money", "slowly", "."], "labels": ["O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["She", "took", "the", "money", "and", "left", "quickly", "."], "labels": ["O", "B-ACTION", "O", "O", "O", "B-ACTION", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "reached", "into", "his", "jacket", "and", "pulled", "out", "an", "envelope", "."], "labels": ["O", "O", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["His", "hands", "were", "shaking", "."], "labels": ["O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "put", "the", "bag", "on", "the", "counter", "and", "walked", "away", "."], "labels": ["O", "O", "O", "B-OBJECT", "O", "B-PLACE", "I-PLACE", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "left", "the", "shop", "at", "about", "nine", "."], "labels": ["O", "B-ACTION", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["He", "held", "the", "bag", "in", "his", "left", "hand", "."], "labels": ["O", "O", "O", "B-OBJECT", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "man", "on", "the", "left", "was", "wearing", "a", "blue", "jacket", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "turned", "left", "at", "the", "corner", "and", "ran", "."], "labels": ["O", "O", "O", "O", "B-PLACE", "I-PLACE", "O", "B-ACTION", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "ring", "on", "his", "right", "hand", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Two", "men", "left", "through", "the", "back", "door", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "B-PLACE", "I-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["She", "took", "the", "envelope", "and", "slid", "it", "into", "her", "left", "pocket", "."], "labels": ["O", "B-ACTION", "O", "B-OBJECT", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "left", "with", "the", "bag", "in", "his", "right", "hand", "."], "labels": ["O", "B-ACTION", "O", "O", "B-OBJECT", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "cashier", "was", "standing", "on", "the", "left", "side", "of", "the", "counter", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["She", "was", "shorter", "than", "the", "other", "woman", "in", "the", "footage", "."], "labels": ["O", "O", "O", "O", "B-PERSON", "I-PERSON", "I-PERSON", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["In", "the", "footage", "he", "is", "wearing", "a", "black", "coat", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["The", "camera", "was", "above", "the", "entrance", "."], "labels": ["O", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["He", "entered", "the", "bank", "at", "ten", "."], "labels": ["O", "B-ACTION", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["I", "saw", "it", "on", "the", "screen", "and", "he", "looked", "nervous", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "woman", "entered", "the", "shop", "around", "noon", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["He", "waited", "near", "the", "bus", "stop", "."], "labels": ["O", "O", "O", "B-PLACE", "I-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["In", "the", "video", "he", "stood", "close", "to", "the", "register", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["The", "video", "was", "blurry", "so", "I", "am", "not", "sure", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "arrived", "at", "the", "station", "yesterday", "evening", "."], "labels": ["O", "B-ACTION", "O", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "dark", "blue", "jeans", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "wore", "a", "light", "green", "jacket", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "on", "a", "lighter", "coloured", "shirt", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["Wearing", "all", "black", "with", "a", "black", "hat", "."], "labels": ["O", "O", "B-COLOUR", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "full", "black", "suit", "."], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["His", "pants", "were", "a", "dark", "colour", "as", "well", "."], "labels": ["O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "jacket", "looked", "dark", "brown", ",", "maybe", "black", "."], "labels": ["O", "B-CLOTHING", "O", "O", "B-COLOUR", "O", "O", "B-COLOUR", "O"], "source": "ai-traps"}
+{"tokens": ["I", "could", "not", "tell", "the", "colour", "of", "the", "shirt", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["A", "bright", "orange", "vest", "."], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "dark", "coloured", "coat", "."], "labels": ["O", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "a", "white", "or", "light", "grey", "shirt", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["The", "coat", "was", "beige", "or", "tan", "."], "labels": ["O", "B-CLOTHING", "O", "B-COLOUR", "O", "B-COLOUR", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "a", "red", "and", "white", "striped", "shirt", "."], "labels": ["O", "O", "O", "B-COLOUR", "O", "B-COLOUR", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "no", "hat", "."], "labels": ["O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["Not", "wearing", "a", "tie", "."], "labels": ["O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["I", "think", "he", "had", "a", "jacket", ",", "but", "I", "cannot", "be", "sure", "."], "labels": ["O", "O", "O", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Maybe", "a", "blue", "shirt", "?"], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "did", "not", "have", "a", "bag", "."], "labels": ["O", "O", "O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["No", "gloves", ",", "I", "am", "fairly", "sure", "."], "labels": ["O", "B-CLOTHING", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "had", "no", "backpack", "."], "labels": ["O", "O", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["There", "was", "no", "bag", "in", "his", "hands", "."], "labels": ["O", "O", "O", "B-OBJECT", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "may", "have", "been", "wearing", "a", "black", "coat", "."], "labels": ["O", "O", "O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "was", "without", "a", "coat", "even", "though", "it", "was", "cold", "."], "labels": ["O", "O", "O", "O", "B-CLOTHING", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "wore", "jeans", ",", "not", "trousers", "."], "labels": ["O", "O", "B-CLOTHING", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["I", "am", "not", "sure", "about", "the", "colour", "of", "the", "jacket", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "wearing", "a", "red", "jacket", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["She", "had", "a", "black", "bag", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["They", "ran", "away", "."], "labels": ["O", "B-ACTION", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "man", "in", "the", "blue", "hoodie", "threatened", "the", "cashier", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING", "B-ACTION", "B-PERSON", "I-PERSON", "O"], "source": "ai-traps"}
+{"tokens": ["Two", "men", "entered", "the", "shop", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["A", "woman", "with", "a", "green", "backpack", "left", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-OBJECT", "B-ACTION", "O"], "source": "ai-traps"}
+{"tokens": ["The", "other", "man", "stayed", "near", "the", "entrance", "."], "labels": ["B-PERSON", "I-PERSON", "I-PERSON", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["The", "person", "at", "the", "register", "looked", "scared", "."], "labels": ["B-PERSON", "I-PERSON", "O", "B-PLACE", "I-PLACE", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Three", "people", "were", "standing", "outside", "the", "bank", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["The", "driver", "drove", "off", "in", "a", "white", "van", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "O", "O", "B-COLOUR", "B-VEHICLE", "O"], "source": "ai-traps"}
+{"tokens": ["An", "older", "man", "was", "waiting", "by", "the", "car", "."], "labels": ["B-PERSON", "I-PERSON", "I-PERSON", "O", "O", "O", "O", "B-VEHICLE", "O"], "source": "ai-traps"}
+{"tokens": ["The", "clerk", "pressed", "the", "alarm", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["A", "red", "car", "stopped", "outside", "the", "bank", "."], "labels": ["O", "B-COLOUR", "B-VEHICLE", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["He", "rode", "a", "black", "motorcycle", "at", "about", "midnight", "."], "labels": ["O", "B-ACTION", "O", "B-COLOUR", "B-VEHICLE", "B-TIME", "I-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["The", "driver", "drove", "a", "white", "van", "at", "9", "pm", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "B-COLOUR", "B-VEHICLE", "B-TIME", "I-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["A", "blue", "truck", "was", "parked", "near", "the", "gate", "."], "labels": ["O", "B-COLOUR", "B-VEHICLE", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["She", "arrived", "on", "a", "green", "scooter", "yesterday", "morning", "."], "labels": ["O", "B-ACTION", "O", "O", "B-COLOUR", "B-VEHICLE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["He", "ran", "to", "a", "grey", "sedan", "and", "drove", "away", "."], "labels": ["O", "B-ACTION", "O", "O", "B-COLOUR", "B-VEHICLE", "O", "B-ACTION", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Two", "men", "left", "in", "a", "black", "car", "at", "11", ":", "30", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "O", "B-COLOUR", "B-VEHICLE", "B-TIME", "I-TIME", "I-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["A", "yellow", "bus", "stopped", "at", "the", "bus", "stop", "at", "noon", "."], "labels": ["O", "B-COLOUR", "B-VEHICLE", "O", "O", "B-PLACE", "I-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["He", "parked", "the", "car", "behind", "the", "shop", "."], "labels": ["O", "O", "O", "B-VEHICLE", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["The", "bicycle", "was", "leaning", "against", "the", "fence", "."], "labels": ["O", "B-VEHICLE", "O", "O", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["I", "saw", "a", "red", "motorbike", "near", "the", "station", "last", "night", "."], "labels": ["O", "O", "O", "B-COLOUR", "B-VEHICLE", "O", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "rode", "a", "bicycle", "past", "the", "school", "at", "8", "am", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "O", "B-VEHICLE", "O", "B-PLACE", "I-PLACE", "B-TIME", "I-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["The", "van", "was", "white", "."], "labels": ["O", "B-VEHICLE", "O", "B-COLOUR", "O"], "source": "ai-traps"}
+{"tokens": ["Around", "3", "pm", "a", "man", "entered", "the", "shop", "."], "labels": ["B-TIME", "I-TIME", "I-TIME", "B-PERSON", "I-PERSON", "B-ACTION", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["He", "broke", "the", "window", "and", "ran", "to", "the", "car", "."], "labels": ["O", "B-ACTION", "O", "O", "O", "B-ACTION", "O", "O", "B-VEHICLE", "O"], "source": "ai-traps"}
+{"tokens": ["She", "carried", "a", "blue", "suitcase", "to", "the", "bus", "."], "labels": ["O", "B-ACTION", "O", "B-COLOUR", "B-OBJECT", "O", "O", "B-VEHICLE", "O"], "source": "ai-traps"}
+{"tokens": ["Last", "Friday", "two", "men", "arrived", "in", "a", "grey", "truck", "."], "labels": ["B-TIME", "I-TIME", "B-PERSON", "I-PERSON", "B-ACTION", "O", "O", "B-COLOUR", "B-VEHICLE", "O"], "source": "ai-traps"}
+{"tokens": ["He", "entered", "the", "parking", "lot", "at", "dawn", "."], "labels": ["O", "B-ACTION", "B-PLACE", "I-PLACE", "I-PLACE", "B-TIME", "I-TIME", "O"], "source": "ai-traps"}
+{"tokens": ["The", "motorcycle", "was", "red", "and", "the", "rider", "wore", "a", "black", "helmet", "."], "labels": ["O", "B-VEHICLE", "O", "B-COLOUR", "O", "B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["The", "driver", "wore", "a", "blue", "cap", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["Early", "in", "the", "morning", "he", "arrived", "at", "the", "warehouse", "."], "labels": ["B-TIME", "I-TIME", "I-TIME", "I-TIME", "O", "B-ACTION", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "in", "a", "yellow", "raincoat", "ran", "across", "the", "road", "."], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING", "B-ACTION", "O", "B-PLACE", "I-PLACE", "O"], "source": "ai-traps"}
+{"tokens": ["A", "black", "SUV", "was", "waiting", "outside", "."], "labels": ["O", "B-COLOUR", "B-VEHICLE", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Two", "women", "left", "the", "shop", "with", "bags", "."], "labels": ["B-PERSON", "I-PERSON", "B-ACTION", "B-PLACE", "I-PLACE", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["He", "seemed", "nervous", "and", "kept", "looking", "around", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["It", "was", "hard", "to", "see", "his", "face", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "spoke", "very", "quietly", "."], "labels": ["O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["I", "am", "not", "sure", "what", "happened", "next", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["The", "video", "was", "too", "dark", "to", "tell", "."], "labels": ["O", "O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "about", "average", "height", "."], "labels": ["O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["It", "all", "happened", "very", "quickly", "."], "labels": ["O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["I", "did", "not", "see", "anything", "else", "."], "labels": ["O", "O", "O", "O", "O", "O", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "wearin", "a", "black", "coat", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["he", "wear", "blue", "jeans"], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING"], "source": "ai-traps"}
+{"tokens": ["wore", "a", "grey", "hoodie", "i", "think"], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O", "O"], "source": "ai-traps"}
+{"tokens": ["Black", "jacket", ",", "white", "shirt", "."], "labels": ["B-COLOUR", "B-CLOTHING", "O", "B-COLOUR", "B-CLOTHING", "O"], "source": "ai-traps"}
+{"tokens": ["He", "was", "wearing", "a", "brown", "jacket", "and", "carrying", "a", "bag", "."], "labels": ["O", "O", "O", "O", "B-COLOUR", "B-CLOTHING", "O", "B-ACTION", "O", "B-OBJECT", "O"], "source": "ai-traps"}
+{"tokens": ["A", "man", "with", "a", "red", "cap"], "labels": ["B-PERSON", "I-PERSON", "O", "O", "B-COLOUR", "B-CLOTHING"], "source": "ai-traps"}
+{"tokens": ["in", "a", "grey", "hoodie", "/", "jacket"], "labels": ["O", "O", "B-COLOUR", "B-CLOTHING", "O", "B-CLOTHING"], "source": "ai-traps"}
+{"tokens": ["Blue", "jeans", "and", "a", "white", "T", "-", "shirt", "."], "labels": ["B-COLOUR", "B-CLOTHING", "O", "O", "B-COLOUR", "O", "O", "B-CLOTHING", "O"], "source": "ai-traps"}
