@@ -3,6 +3,7 @@
 Run on Colab:
   python train.py --data-dir /content                          train, score on validation sets
   python train.py --data-dir /content --smoke                  tiny 1-epoch check
+  python train.py --data-dir /content --eval-only --stress-file X.jsonl   NO training: also score an extra file
   python train.py --data-dir /content --eval-only --final      NO training: load the saved model and
                                                                score the locked human test set ONCE
 
@@ -43,7 +44,7 @@ def load_all(data_dir, extra_repeat=3):
     p = lambda n: os.path.join(data_dir, n)
     synth_train = read_jsonl(p("train.jsonl"))
     synth_val = read_jsonl(p("val.jsonl"))
-    ai_files = sorted(glob.glob(p("ai_written_*.jsonl")))
+    ai_files = sorted(f for f in glob.glob(p("ai_written_*.jsonl")) if "stress" not in os.path.basename(f))
     assert ai_files, "no ai_written_*.jsonl files found"
     ai_extra = [r for f in ai_files for r in read_jsonl(f)]
     human = read_jsonl(p("human_labelled_full.jsonl"))
@@ -57,6 +58,11 @@ def load_all(data_dir, extra_repeat=3):
     human_keys = {key(r) for r in human}
     leaks = [r for r in synth_train + ai_extra if key(r) in human_keys]
     assert not leaks, f"{len(leaks)} training sentence(s) are copies of human val/test sentences"
+    # safety: the stress test must never be trained on
+    for sf in glob.glob(p("*stress*.jsonl")):
+        sk = {key(r) for r in read_jsonl(sf) if "tokens" in r}
+        bad = [r for r in synth_train + ai_extra if key(r) in sk]
+        assert not bad, f"{len(bad)} training sentence(s) are copies of stress-test sentences ({os.path.basename(sf)})"
     print("ai-written files used:", [os.path.basename(f) for f in ai_files], "->", len(ai_extra), "sentences")
     pron = {"he", "she", "they", "him", "her", "them"}
     n_pron = sum(1 for r in synth_train for t, l in zip(r["tokens"], r["labels"])
@@ -118,6 +124,7 @@ def main():
     ap.add_argument("--smoke", action="store_true", help="tiny 1-epoch run to check everything works")
     ap.add_argument("--eval-only", action="store_true", help="do not train: load the model in --out-dir and score it")
     ap.add_argument("--final", action="store_true", help="also score the locked human test set")
+    ap.add_argument("--stress-file", default=None, help="optional extra .jsonl to score (e.g. the AI-written stress test)")
     a = ap.parse_args()
 
     import numpy as np
@@ -191,6 +198,11 @@ def main():
         report(data["test_human"], "HUMAN TEST (locked until the end)", "test_human")
     else:
         print("\nTest set not touched (run with --eval-only --final once, at the very end).")
+
+    if a.stress_file:
+        stress = read_jsonl(a.stress_file)
+        check_rows(stress, "stress")
+        report(stress, "AI-WRITTEN STRESS TEST (not the official test)", "stress")
 
     if not a.eval_only:
         trainer.save_model(a.out_dir)
