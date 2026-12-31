@@ -104,4 +104,6 @@ CELERY_TIMEZONE = TIME_ZONE
 ML_ROOT = BASE_DIR.parent.parent / "ml"
 M4_MODEL_DIR = Path(env("M4_MODEL_DIR", default=str(ML_ROOT / "weights" / "m4_model")))
 M1_WEIGHTS = Path(env("M1_WEIGHTS", default=str(ML_ROOT / "weights" / "yolo26m.pt")))
+# Frames read per second of video. The brief says 10: fewer makes tracking unreliable.
+VIDEO_SAMPLE_FPS = env.float("VIDEO_SAMPLE_FPS", default=10.0)
 MODEL_VERSIONS = {"statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}
