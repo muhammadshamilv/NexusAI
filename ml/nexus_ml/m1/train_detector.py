@@ -1,4 +1,4 @@
-"""Fine-tune a YOLO detector on our frames + a COCO subset (run in Colab).
+"""Fine-tune a YOLO detector on our frames + a COCO subset (Colab GPU or Mac).
 
 Our own train frames are repeated --repeat times so the 3,000 COCO photos do
 not drown them. Validation uses only OUR val frames. The test frames are never
@@ -7,6 +7,9 @@ given to this script.
 Usage (Colab):
   python train_detector.py --weights yolo26s.pt --ours /content/ours \
       --coco /content/coco9 --out /content/drive/MyDrive/nexus_runs --name m1_yolo26s
+Usage (Mac, Apple chip):
+  add  --device mps --work ml/data/meva/_work  and point --ours / --coco / --out
+  at folders on the Mac. --fraction 0.05 makes a quick speed test.
 """
 import argparse
 import glob
@@ -51,7 +54,12 @@ def main():
     ap.add_argument("--freeze", type=int, default=10)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--device", default="0", help='"0" = Colab GPU, "mps" = Mac')
+    ap.add_argument("--work", default="", help="folder for train.txt and data.yaml")
+    ap.add_argument("--fraction", type=float, default=1.0, help="use only this share of the train list (speed test)")
+    ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
+    a.out = os.path.abspath(a.out)
 
     from ultralytics import YOLO
 
@@ -59,16 +67,18 @@ def main():
     if a.resume and os.path.exists(last):
         YOLO(last).train(resume=True)
         return
-    data = write_data_files(a.ours, a.coco, os.path.join("/content", "work_" + a.name), a.repeat)
+    work = a.work or os.path.join("/content", "work_" + a.name)
+    data = write_data_files(a.ours, a.coco, os.path.abspath(work), a.repeat)
     model = YOLO(a.weights)
     model.train(data=data, epochs=a.epochs, patience=a.patience, imgsz=a.imgsz,
-                batch=a.batch, freeze=a.freeze, seed=a.seed, device=0, workers=2,
+                batch=a.batch, freeze=a.freeze, seed=a.seed, device=a.device, workers=a.workers, fraction=a.fraction,
                 project=a.out, name=a.name, exist_ok=True,
                 flipud=0.0, fliplr=0.5, degrees=0.0, hsv_v=0.4, mosaic=1.0,
                 close_mosaic=5, plots=True)
-    best = YOLO(os.path.join(a.out, a.name, "weights", "best.pt"))
-    r = best.val(data=data, imgsz=a.imgsz, batch=a.batch, conf=0.001, device=0, plots=False)
-    print(f"\nVAL  mAP50-95 = {r.box.map:.3f}   mAP50 = {r.box.map50:.3f}")
+    # the fixed schedule runs to the end; we judge the LAST model, not "best"
+    last_model = YOLO(os.path.join(a.out, a.name, "weights", "last.pt"))
+    r = last_model.val(data=data, imgsz=a.imgsz, batch=a.batch, conf=0.001, device=a.device, plots=False)
+    print(f"\nVAL (last.pt)  mAP50-95 = {r.box.map:.3f}   mAP50 = {r.box.map50:.3f}")
 
 
 if __name__ == "__main__":
