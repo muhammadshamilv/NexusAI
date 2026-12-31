@@ -72,3 +72,25 @@ class User(AbstractBaseUser):
 
     def __str__(self) -> str:
         return self.email
+
+
+class LoginOutcome(models.TextChoices):
+    SUCCESS = "success", "Success"
+    WRONG_PASSWORD = "wrong_password", "Wrong password"
+    UNKNOWN_EMAIL = "unknown_email", "Unknown email"
+    LOCKED = "locked", "Account locked"
+    DISABLED = "disabled", "Account disabled"
+
+
+class LoginAttempt(models.Model):
+    """One row for every sign-in attempt, right or wrong. Never holds a password."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email = models.CharField(max_length=254)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    outcome = models.CharField(max_length=20, choices=LoginOutcome.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "login_attempts"
+        indexes = [models.Index(fields=["email", "created_at"], name="login_attempts_email_idx")]
