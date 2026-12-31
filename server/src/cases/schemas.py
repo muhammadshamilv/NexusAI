@@ -27,3 +27,8 @@ class UpdateCaseInput(CreateCaseInput):
     """Every field is optional here (used with partial=True). Status can change too."""
 
     status = serializers.ChoiceField(choices=CaseStatus.choices, required=False)
+
+
+class AddMemberInput(serializers.Serializer):
+    email = serializers.CharField(max_length=254)
+    is_lead = serializers.BooleanField(required=False, default=False)

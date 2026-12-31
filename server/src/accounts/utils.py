@@ -4,7 +4,8 @@ from datetime import datetime
 from math import ceil
 
 from django.conf import settings
-from rest_framework.exceptions import PermissionDenied
+from rest_framework import status
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from .models import User
 from .query import AccountQueryService
@@ -16,6 +17,12 @@ WRONG_SENTENCE = "The email or password is wrong."
 DISABLED_SENTENCE = "This account is disabled. Ask an administrator."
 NO_PERMISSION_SENTENCE = "You do not have permission to do this."
 LOCKED_NOW_SENTENCE = "Too many wrong passwords. This account is locked for 15 minutes."
+
+
+class EmailTaken(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "An account with that email already exists."
+    default_code = "email_taken"
 
 
 def normalise_email(email: str) -> str:
@@ -34,6 +41,19 @@ def to_current_user(user: User) -> dict:
         "email": user.email,
         "name": user.name,
         "role": user.role.name if user.role else None,
+        "permissions": sorted(AccountQueryService.permissions_for(user.id)),
+    }
+
+
+def to_user_row(user: User) -> dict:
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "name": user.name,
+        "role_id": str(user.role_id) if user.role_id else None,
+        "role": user.role.name if user.role else None,
+        "status": user.status,
+        "created_at": user.created_at,
     }
 
 

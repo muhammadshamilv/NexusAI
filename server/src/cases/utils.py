@@ -47,3 +47,18 @@ def to_case_detail(case: Case) -> dict:
         "created_at": case.created_at,
         "updated_at": case.updated_at,
     }
+
+
+class LastLead(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "A case must keep at least one lead."
+    default_code = "last_lead"
+
+
+def to_member(member) -> dict:
+    return {
+        "user_id": str(member.user_id),
+        "name": member.user.name,
+        "email": member.user.email,
+        "is_lead": member.is_lead,
+    }

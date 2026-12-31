@@ -6,9 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import LoginOutcome
-from .mutation import AuthMutationService
-from .schemas import SignInInput
-from .utils import to_current_user
+from .mutation import AuthMutationService, UserMutationService
+from .query import AccountQueryService
+from .schemas import ChangePasswordInput, CreateUserInput, SignInInput, UpdateUserInput
+from .utils import require_permission, to_current_user, to_user_row
 
 OUTCOME_STATUS = {
     LoginOutcome.LOCKED: 423,
@@ -57,3 +58,41 @@ class SignOutRoute(APIView):
 class MeRoute(APIView):
     def get(self, request: Request) -> Response:
         return Response(to_current_user(request.user))
+
+
+class ChangePasswordRoute(APIView):
+    def post(self, request: Request) -> Response:
+        data = ChangePasswordInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        AuthMutationService.change_password(
+            request._request, data.validated_data["current_password"], data.validated_data["new_password"]
+        )
+        return Response(status=204)
+
+
+class UserListRoute(APIView):
+    @require_permission("users.manage")
+    def get(self, request: Request) -> Response:
+        return Response([to_user_row(u) for u in AccountQueryService.list_users()])
+
+    @require_permission("users.manage")
+    def post(self, request: Request) -> Response:
+        data = CreateUserInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = UserMutationService.create(request.user.id, dict(data.validated_data))
+        return Response(to_user_row(user), status=201)
+
+
+class UserDetailRoute(APIView):
+    @require_permission("users.manage")
+    def patch(self, request: Request, user_id) -> Response:
+        data = UpdateUserInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = UserMutationService.update(request.user.id, user_id, dict(data.validated_data))
+        return Response(to_user_row(user))
+
+
+class RoleListRoute(APIView):
+    @require_permission("users.manage")
+    def get(self, request: Request) -> Response:
+        return Response(AccountQueryService.list_roles())

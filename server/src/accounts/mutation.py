@@ -1,13 +1,17 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.contrib.auth import login, logout
-from django.db import transaction
+from django.contrib.auth import login, logout, update_session_auth_hash
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.utils import timezone
+from rest_framework.exceptions import NotFound, ValidationError
 
-from .models import LoginAttempt, LoginOutcome, User
+from activity.mutation import ActivityMutationService
+
+from .models import LoginAttempt, LoginOutcome, Role, RolePermission, User, UserStatus
 from .utils import (
+    EmailTaken,
     DISABLED_SENTENCE,
     LOCK_AFTER_FAILURES,
     LOCK_MINUTES,
@@ -75,3 +79,88 @@ class AuthMutationService:
     def sign_out(request: HttpRequest) -> None:
         # Ends only this device's session. Other devices stay signed in.
         logout(request)
+
+
+    @staticmethod
+    def change_password(request: HttpRequest, current: str, new: str) -> None:
+        """Only this device stays signed in: every other device must sign in again."""
+        user = request.user
+        if not user.check_password(current):
+            raise ValidationError({"detail": "The current password is wrong."})
+        if new == current or new.lower() == user.email:
+            raise ValidationError({"detail": "Choose a new password that is different."})
+        with transaction.atomic():
+            user.set_password(new)
+            user.save(update_fields=["password"])
+            ActivityMutationService.record(
+                user.id, "user.password_changed", "user", user.id, "Changed their own password"
+            )
+        update_session_auth_hash(request, user)  # keeps this device signed in
+
+
+class UserMutationService:
+    @staticmethod
+    def create(actor_id, data: dict) -> User:
+        role = Role.objects.filter(id=data["role_id"]).first()
+        if role is None:
+            raise ValidationError({"detail": "That role does not exist."})
+        email = normalise_email(data["email"])
+        if data["password"].lower() == email:
+            raise ValidationError({"detail": "The password cannot be the email address."})
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(email, data["password"], name=data["name"].strip(), role=role)
+                ActivityMutationService.record(
+                    actor_id, "user.created", "user", user.id, f"Created an account with the role {role.name}"
+                )
+        except IntegrityError:
+            raise EmailTaken()
+        return user
+
+    @staticmethod
+    def update(actor_id, user_id, data: dict) -> User:
+        with transaction.atomic():
+            user = User.objects.select_for_update(of=("self",)).select_related("role").filter(id=user_id).first()
+            if user is None:
+                raise NotFound("User not found.")
+            changes = []
+            if "role_id" in data and str(data["role_id"]) != str(user.role_id):
+                role = Role.objects.filter(id=data["role_id"]).first()
+                if role is None:
+                    raise ValidationError({"detail": "That role does not exist."})
+                changes.append(f"role to {role.name}")
+                user.role = role
+            if "status" in data and data["status"] != user.status:
+                changes.append("disabled the account" if data["status"] == UserStatus.DISABLED else "enabled the account")
+                user.status = data["status"]
+            if "name" in data and data["name"].strip() != user.name:
+                user.name = data["name"].strip()
+                changes.append("name")
+            if not changes:
+                return user
+            own_change = str(user.id) == str(actor_id) and any(
+                c.startswith("role") or c.endswith("the account") for c in changes
+            )
+            if own_change:
+                raise ValidationError({"detail": "You cannot change your own role or disable your own account."})
+            UserMutationService._keep_one_admin(user)
+            user.save()
+            ActivityMutationService.record(
+                actor_id, "user.updated", "user", user.id, f"Changed {', '.join(changes)} for an account"
+            )
+        return user
+
+    @staticmethod
+    def _keep_one_admin(user: User) -> None:
+        """The system must never be left with nobody who can manage users."""
+        others = (
+            User.objects.filter(status=UserStatus.ACTIVE, role__permissions__permission="users.manage")
+            .exclude(id=user.id)
+            .exists()
+        )
+        still_admin = (
+            user.status == UserStatus.ACTIVE
+            and RolePermission.objects.filter(role=user.role, permission="users.manage").exists()
+        )
+        if not others and not still_admin:
+            raise ValidationError({"detail": "At least one active account must be able to manage users."})
