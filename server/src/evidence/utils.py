@@ -39,6 +39,10 @@ def to_evidence_summary(item: Evidence) -> dict:
         "witness_label": item.witness_label,
         "camera_id": str(item.camera_id) if item.camera_id else None,
         "has_file": bool(item.file_path),
+        "duration_seconds": item.duration_seconds,
+        "video_width": item.video_width,
+        "video_height": item.video_height,
+        "playable": bool(item.playable_path),
         "withdrawn": item.withdrawn_at is not None,
         "created_at": item.created_at,
     }

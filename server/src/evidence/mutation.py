@@ -14,8 +14,14 @@ from processing.mutation import queue_processing
 from .files import (
     IMAGE_MAX_BYTES,
     TEXT_FILE_MAX_BYTES,
+    VIDEO_MAX_BYTES,
     FileTooLarge,
+    NotAVideo,
     StagedFile,
+    VideoInfo,
+    VideoToolsMissing,
+    probe_video,
+    video_extension,
     relative_path,
     safe_absolute_path,
     sha256_of_text,
@@ -34,9 +40,12 @@ class EvidenceMutationService:
         staged: StagedFile | None = None
         text = data.get("text", "")
         extension = ""
+        video: VideoInfo | None = None
 
         if upload is not None:
-            limit = IMAGE_MAX_BYTES if kind == EvidenceKind.IMAGE else TEXT_FILE_MAX_BYTES
+            limit = {EvidenceKind.IMAGE: IMAGE_MAX_BYTES, EvidenceKind.VIDEO: VIDEO_MAX_BYTES}.get(
+                kind, TEXT_FILE_MAX_BYTES
+            )
             try:
                 staged = stage_upload(upload, limit)
             except FileTooLarge:
@@ -46,6 +55,16 @@ class EvidenceMutationService:
                 if not extension:
                     staged.path.unlink(missing_ok=True)
                     raise ValidationError({"detail": "That is not a real JPG or PNG picture."})
+            elif kind == EvidenceKind.VIDEO:
+                try:
+                    video = probe_video(staged.path)  # ffprobe must be able to read it
+                except NotAVideo:
+                    staged.path.unlink(missing_ok=True)
+                    raise ValidationError({"detail": "That is not a video the server can read."})
+                except VideoToolsMissing:
+                    staged.path.unlink(missing_ok=True)
+                    raise ValidationError({"detail": "The server cannot read videos right now. Ask an administrator."})
+                extension = video_extension(upload.name)
             else:  # a .txt file holding text
                 try:
                     text = staged.path.read_bytes().decode("utf-8")
@@ -85,6 +104,9 @@ class EvidenceMutationService:
                     recorded_at=data.get("recorded_at"),
                     text=text if kind in TEXT_KINDS else "",
                     witness_label=data.get("witness_label", "").strip(),
+                    duration_seconds=video.duration if video else None,
+                    video_width=video.width if video else None,
+                    video_height=video.height if video else None,
                     uploaded_by_id=actor_id,
                 )
                 if staged:

@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from activity.mutation import ActivityMutationService
-from evidence.files import safe_absolute_path
+from evidence.files import make_playable_copy, probe_video, relative_path, safe_absolute_path
 from evidence.models import Evidence, EvidenceKind, EvidenceStatus
 from observations.mapper import spans_to_drafts
 from observations.models import Observation, ObservationSource
@@ -51,7 +51,10 @@ class ProcessingMutationService:
             run.observation_count = len(drafts)
             run.details = details
             run.save(update_fields=["outcome", "finished_at", "observation_count", "details"])
-            Evidence.objects.filter(id=item.id).update(status=EvidenceStatus.READY, status_message="")
+            extra = {"playable_path": details["playable_path"]} if item.kind == EvidenceKind.VIDEO else {}
+            Evidence.objects.filter(id=item.id).update(
+                status=EvidenceStatus.READY, status_message=details.get("message", ""), **extra
+            )
             ActivityMutationService.record(
                 None, "evidence.processed", "evidence", item.id,
                 f"Read {item.kind.replace('_', ' ')} evidence: {len(drafts)} observations", case_id=item.case_id,
@@ -66,10 +69,18 @@ class ProcessingMutationService:
         if item.kind == EvidenceKind.IMAGE:
             result = inference.detect_picture(str(safe_absolute_path(item.file_path)))
             return result, {"detections": len(result["detections"]), "image_size": [result["width"], result["height"]]}
+        if item.kind == EvidenceKind.VIDEO:
+            source = safe_absolute_path(item.file_path)
+            relative = relative_path(item.case_id, item.id, "play.mp4")
+            make_playable_copy(source, safe_absolute_path(relative), probe_video(source).codec)
+            # Finding people and objects in the video is the next step.
+            return [], {"playable_path": relative, "message": "The video is saved and plays. Reading people and objects in it is not switched on yet."}
         raise ValueError(f"No reader for {item.kind} yet.")
 
     @staticmethod
     def _save(item: Evidence, run: ProcessingRun, drafts) -> None:
+        if item.kind == EvidenceKind.VIDEO:
+            return
         if item.kind in TEXT_KINDS:
             Observation.objects.bulk_create(
                 Observation(

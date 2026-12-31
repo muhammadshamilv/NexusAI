@@ -17,8 +17,6 @@ class UploadEvidenceInput(serializers.Serializer):
 
     def validate(self, attrs):
         kind = attrs["kind"]
-        if kind == EvidenceKind.VIDEO:
-            raise serializers.ValidationError("Video upload is not available yet.")
         has_text = bool(attrs.get("text", "").strip())
         has_file = "file" in attrs
         if kind in TEXT_KINDS:
@@ -30,6 +28,13 @@ class UploadEvidenceInput(serializers.Serializer):
                 raise serializers.ValidationError(
                     "Give the statement a witness label, like 'Witness 1'. Never a real name."
                 )
+        if kind == EvidenceKind.VIDEO:
+            if not has_file:
+                raise serializers.ValidationError("Choose a video file.")
+            if has_text:
+                raise serializers.ValidationError("A video has no typed text.")
+            if not attrs.get("camera_id"):
+                raise serializers.ValidationError("Choose the camera this video came from.")
         if kind == EvidenceKind.IMAGE:
             if not has_file:
                 raise serializers.ValidationError("Choose a picture (JPG or PNG).")

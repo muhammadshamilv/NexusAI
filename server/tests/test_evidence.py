@@ -163,3 +163,102 @@ def test_cameras_can_be_added_and_listed(lead, case_id):
     assert listed[0]["clock_correction_seconds"] == -90
     bad = lead.post(f"/api/cases/{case_id}/cameras", {"name": "X", "latitude": 99}, format="json")
     assert bad.status_code == 400
+
+
+# ---- video ---------------------------------------------------------------------------------
+
+import shutil
+import subprocess
+
+needs_ffmpeg = pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="ffmpeg is not installed"
+)
+
+
+@pytest.fixture(scope="session")
+def tiny_video(tmp_path_factory):
+    path = tmp_path_factory.mktemp("clip") / "clip.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)],
+        check=True,
+    )
+    return path.read_bytes()
+
+
+@pytest.fixture
+def camera_id(lead, case_id):
+    return lead.post(f"/api/cases/{case_id}/cameras", {"name": "Camera 1"}, format="json").json()["id"]
+
+
+def upload_video(client, case_id, content, camera_id=None, name="gate.mp4"):
+    body = {"kind": "video", "title": "Gate camera", "file": SimpleUploadedFile(name, content)}
+    if camera_id:
+        body["camera_id"] = camera_id
+    return client.post(url(case_id), body, format="multipart")
+
+
+@needs_ffmpeg
+def test_video_is_checked_stored_and_given_a_playable_copy(
+    lead, case_id, camera_id, tiny_video, settings, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):  # the worker step runs after the save
+        response = upload_video(lead, case_id, tiny_video, camera_id)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["sha256"] == hashlib.sha256(tiny_video).hexdigest()
+    assert abs(body["duration_seconds"] - 2) < 0.5 and body["video_width"] == 160
+    stored = settings.EVIDENCE_ROOT / f"{case_id}/{body['id']}.mp4"
+    assert stored.read_bytes() == tiny_video  # the original, unchanged
+    after = lead.get(url(case_id, f"/{body['id']}")).json()
+    assert after["status"] == "ready" and after["playable"] is True
+    assert (settings.EVIDENCE_ROOT / f"{case_id}/{body['id']}.play.mp4").exists()
+
+
+@needs_ffmpeg
+def test_video_can_be_played_in_pieces_and_the_original_downloaded(
+    lead, case_id, camera_id, tiny_video, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        item = upload_video(lead, case_id, tiny_video, camera_id).json()
+    file_url = url(case_id, f"/{item['id']}/file")
+    whole = lead.get(file_url)
+    assert whole.status_code == 200 and whole["Accept-Ranges"] == "bytes"
+    total = len(b"".join(whole.streaming_content))
+    piece = lead.get(file_url, HTTP_RANGE="bytes=0-99")
+    assert piece.status_code == 206 and piece["Content-Range"] == f"bytes 0-99/{total}"
+    assert len(b"".join(piece.streaming_content)) == 100
+    assert lead.get(file_url, HTTP_RANGE=f"bytes={total + 5}-").status_code == 416
+    original = lead.get(file_url + "?original=1")
+    assert b"".join(original.streaming_content) == tiny_video
+
+
+@needs_ffmpeg
+def test_only_the_first_piece_request_is_logged_as_opened(lead, case_id, camera_id, tiny_video):
+    item = upload_video(lead, case_id, tiny_video, camera_id).json()
+    file_url = url(case_id, f"/{item['id']}/file")
+    before = ActivityLog.objects.filter(action="evidence.opened").count()
+    lead.get(file_url)
+    lead.get(file_url, HTTP_RANGE="bytes=0-9")
+    assert ActivityLog.objects.filter(action="evidence.opened").count() == before + 1
+
+
+@needs_ffmpeg
+def test_a_fake_video_is_refused_and_leaves_nothing(lead, case_id, camera_id, settings):
+    response = upload_video(lead, case_id, b"this is not a video at all" * 50, camera_id)
+    assert response.status_code == 400 and "not a video" in response.json()["detail"]
+    assert Evidence.objects.count() == 0
+    assert not list((settings.EVIDENCE_ROOT / ".staging").glob("*"))
+
+
+def test_video_needs_a_camera_and_a_file(lead, case_id):
+    assert upload_video(lead, case_id, b"x" * 100).status_code == 400
+    response = lead.post(url(case_id), {"kind": "video", "title": "No file"}, format="json")
+    assert response.status_code == 400
+
+
+@needs_ffmpeg
+def test_same_video_twice_is_refused_and_viewer_cannot_upload(lead, viewer, case_id, camera_id, tiny_video):
+    assert upload_video(lead, case_id, tiny_video, camera_id).status_code == 201
+    assert upload_video(lead, case_id, tiny_video, camera_id).status_code == 409
+    assert upload_video(viewer, case_id, tiny_video, camera_id).status_code in (403, 404)
