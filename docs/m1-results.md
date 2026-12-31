@@ -50,10 +50,56 @@ bicycle 0.250, car 0.397, truck 0.156.
 - Or convert MEVA's official boxes. They only cover people and vehicles in annotated activities,
   and "vehicle" is not split into car, truck and bus, so this needs care.
 
+## Pipeline check on the hand-labelled validation frames
+
+The detector is wrapped in a small pipeline: it runs at three input sizes, removes duplicate boxes,
+and takes a closer look at each person (enlarged crop) for backpacks, handbags and suitcases.
+We counted how many of the 252 hand-drawn validation boxes each model finds (right class,
+overlap of at least 50%) and how many boxes match nothing we labelled. Confidence cut-off 0.4.
+
+| Model and mode | Boxes found | False boxes |
+|---|---|---|
+| Pretrained yolo26s, plain | 67% | 16 |
+| Pretrained yolo26s, pipeline | 76% | 39 |
+| Our fine-tuned model, plain | 70% | 19 |
+| Our fine-tuned model, pipeline | 78% | 48 |
+
+Bigger pretrained models, same check (pipeline mode, 252 boxes):
+
+| Model | Boxes found | False boxes |
+|---|---|---|
+| Pretrained yolo26s (small) | 76% | 39 |
+| Pretrained yolo26m (medium) | 82% | 41 |
+| Pretrained yolo26l (large) | 83% | 41 |
+
+- The bigger pretrained models find 6 to 7 points more boxes than the small one, with about the same false boxes.
+  This is a larger gain than our own fine-tuning gave. Medium and large are within one point of each other.
+- Handbags (7 in validation): none of the bigger models found any, so bags are not fixed by model size.
+- The pipeline raises the share of boxes found by about 9 points for both small models, with more false boxes.
+- The two models are within 2 to 3 points of each other. With 39 frames this is not a real difference.
+- Cars: ours 100% vs 88%. Trucks: pretrained 75% vs 62%. Persons: equal (75%).
+- Bags stay weak. Handbags (7 in validation): pretrained pipeline finds 1, ours finds 0 and adds
+  17 false bag boxes. Some of the "false" boxes may be real objects we did not label.
+
+## Checks on pictures and a video that are not in the data set
+
+- One street picture (768 pixels wide): at input size 1280 both models missed a large car cut off by the
+  picture edge; at sizes 640 and 960 it was found. Input size must match the picture, so the pipeline
+  uses several sizes. The pretrained model also found the backpack here; ours did not.
+- One 30-second street clip (stock footage, not stored in the project), one frame per second,
+  both models side by side: both find the people, vans, cars and bicycle. Ours found more small,
+  far-away people, a far bicycle and a handbag in some frames. Bags were found in 11 frames (ours)
+  and 9 frames (pretrained), but we cannot tell how many were real.
+- The evidence is mixed. We read it as: the two models are about equal.
+
 ## Use in the system
 
-The detector used by the demo is Run 2 (best.pt). It is slightly better than the pretrained model
-on both sets. Model files are not stored in Git.
+The detector used by the demo is the pretrained **yolo26m** (medium) with the pipeline above. It finds
+more of our hand-labelled boxes than the small model and our fine-tuned model, is smaller and faster than
+the large one, and does not depend on a model file we made. The choice was made on the validation frames.
+The test frames were not used for it.
+Bag detections are shown only as "possible bag, low confidence". "No bag found" never means
+"no bag": the statement, M2 and a human reviewer cover this gap. Model files are not stored in Git.
 
 ## Credits
 
