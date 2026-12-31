@@ -129,6 +129,7 @@ def spans_to_drafts(text: str, spans: list[dict], taxonomy: dict | None = None):
                 pending = []
             else:  # a place, time or action span breaks the colour group
                 pending = []
+        items = _join_bag_words(text, items)
         for item in items:
             first = item.colours[0]["start"] if item.colours else item.span["start"]
             item.cue_start = first
@@ -160,6 +161,8 @@ def spans_to_drafts(text: str, spans: list[dict], taxonomy: dict | None = None):
                         attributes["lower_colour"] = colour_attribute()
                 elif word in HEADWEAR:
                     attributes["headwear"] = attribute(HEADWEAR[word])
+                    if colour:
+                        attributes["headwear_colour"] = colour_attribute()
                 else:
                     object_class = None
             elif tag == "OBJECT":
@@ -190,6 +193,31 @@ def spans_to_drafts(text: str, spans: list[dict], taxonomy: dict | None = None):
                 confidence=confidence, is_negated=negated, is_uncertain=uncertain or _doubt_inside(text, first, end),
             ))
     return drafts, unmapped
+
+
+def _join_bag_words(text: str, items: list) -> list:
+    """"red tote bag" is ONE bag, but the model tags "tote" and "bag" as two objects. Join a bag word that
+    sits right next to another bag word, so a single bag is never counted twice."""
+    joined: list[_Item] = []
+    for item in items:
+        before = joined[-1] if joined else None
+        if (
+            before is not None
+            and before.span["tag"] == item.span["tag"] == "OBJECT"
+            and before.word.split()[-1] in GENERIC_BAG
+            and item.word.split()[-1] in GENERIC_BAG | set(BAG_OBJECTS)
+            and not text[before.span["end"] : item.span["start"]].strip(" -")
+        ):
+            before.span = {
+                **before.span,
+                "text": text[before.span["start"] : item.span["end"]],
+                "end": item.span["end"],
+                "confidence": round((before.span["confidence"] + item.span["confidence"]) / 2, 3),
+            }
+            before.word = f"{before.word} {item.word}"
+            continue
+        joined.append(item)
+    return joined
 
 
 def _doubt_inside(text: str, start: int, end: int) -> bool:
