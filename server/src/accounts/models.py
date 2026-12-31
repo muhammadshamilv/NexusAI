@@ -94,3 +94,35 @@ class LoginAttempt(models.Model):
     class Meta:
         db_table = "login_attempts"
         indexes = [models.Index(fields=["email", "created_at"], name="login_attempts_email_idx")]
+
+
+class RolePermission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="permissions")
+    permission = models.CharField(max_length=60)  # a name from shared/permissions.json
+
+    class Meta:
+        db_table = "role_permissions"
+        constraints = [
+            models.UniqueConstraint(fields=["role", "permission"], name="role_permissions_unique"),
+        ]
+
+
+class OverrideEffect(models.TextChoices):
+    GRANT = "grant", "Grant"
+    DENY = "deny", "Deny"
+
+
+class PermissionOverride(models.Model):
+    """One person's own exception to their role. A deny always beats a grant."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="overrides")
+    permission = models.CharField(max_length=60)
+    effect = models.CharField(max_length=5, choices=OverrideEffect.choices)
+
+    class Meta:
+        db_table = "permission_overrides"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "permission"], name="permission_overrides_unique"),
+        ]

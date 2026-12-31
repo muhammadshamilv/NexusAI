@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "permissions": {
+    "case.create": "Create a case",
+    "case.view": "Open cases you are a member of",
+    "case.manage": "Edit, close and reopen your cases; add and remove members",
+    "evidence.upload": "Add evidence, cameras and notes",
+    "evidence.withdraw": "Withdraw evidence from analysis",
+    "analysis.search": "Search evidence",
+    "analysis.review": "Mark an AI suggestion relevant, irrelevant or needs review",
+    "similarity.view": "See similar past cases",
+    "users.manage": "Create and disable accounts",
+    "roles.manage": "Edit roles and personal overrides",
+    "models.manage": "See model versions and choose the active one",
+    "activity.view": "Read the activity log"
+  },
+  "roles": {
+    "Admin": ["users.manage", "roles.manage", "models.manage", "activity.view"],
+    "Lead Investigator": [
+      "case.create", "case.view", "case.manage",
+      "evidence.upload", "evidence.withdraw",
+      "analysis.search", "analysis.review", "similarity.view"
+    ],
+    "Investigator": [
+      "case.view", "evidence.upload", "analysis.search", "analysis.review", "similarity.view"
+    ],
+    "Viewer": ["case.view", "analysis.search"]
+  }
+}
