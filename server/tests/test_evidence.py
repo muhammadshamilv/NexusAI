@@ -262,3 +262,13 @@ def test_same_video_twice_is_refused_and_viewer_cannot_upload(lead, viewer, case
     assert upload_video(lead, case_id, tiny_video, camera_id).status_code == 201
     assert upload_video(lead, case_id, tiny_video, camera_id).status_code == 409
     assert upload_video(viewer, case_id, tiny_video, camera_id).status_code in (403, 404)
+
+
+def test_a_withdrawn_file_can_be_added_again_but_a_live_copy_cannot(lead, case_id):
+    first = upload_statement(lead, case_id, text="He ran to the bus stop.").json()
+    assert upload_statement(lead, case_id, text="He ran to the bus stop.").status_code == 409  # a live copy exists
+    assert lead.post(url(case_id, f"/{first['id']}/withdraw"), {"reason": "Added by mistake."}, format="json").status_code == 200
+    again = upload_statement(lead, case_id, text="He ran to the bus stop.")
+    assert again.status_code == 201 and again.json()["id"] != first["id"]  # a new item; the old one stays on record
+    assert len(lead.get(url(case_id, "")).json()) == 2
+    assert upload_statement(lead, case_id, text="He ran to the bus stop.").status_code == 409  # and now it is live again

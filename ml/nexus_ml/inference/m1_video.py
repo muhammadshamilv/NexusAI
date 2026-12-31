@@ -3,6 +3,7 @@ from functools import lru_cache
 
 from nexus_ml.inference.tracks import build_tracks
 
+BAGS = {"backpack", "handbag", "suitcase"}
 NINE = {"person", "backpack", "handbag", "suitcase", "bicycle", "car", "motorcycle", "bus", "truck"}
 
 
@@ -13,7 +14,13 @@ def _load(weights: str):
     return YOLO(weights)
 
 
-def read_video(video_path: str, weights: str, sample_fps: float = 10.0, min_seconds: float = 1.0) -> dict:
+def read_video(
+    video_path: str, weights: str, sample_fps: float = 10.0, min_seconds: float = 1.0,
+    conf: float = 0.4, imgsz: int = 640, bag_conf: float = 0.2,
+) -> dict:
+    # conf: how sure the model must be to keep a box (lower finds more, and more mistakes).
+    # bag_conf: bags are small and hard to see, so they get a lower bar (they are only ever "possible").
+    # imgsz: the size frames are shrunk to before detection (bigger finds small, far-away people).
     import cv2
 
     model = _load(str(weights))
@@ -29,11 +36,12 @@ def read_video(video_path: str, weights: str, sample_fps: float = 10.0, min_seco
             if index % step == 0:
                 ok, frame = capture.retrieve()
                 if ok:
-                    result = model.track(frame, persist=True, tracker="bytetrack.yaml", conf=0.4, verbose=False)[0]
+                    result = model.track(frame, persist=True, tracker="bytetrack.yaml", conf=min(conf, bag_conf), imgsz=imgsz, verbose=False)[0]
                     found = []
                     for box in result.boxes:
                         name = result.names[int(box.cls)]
-                        if name in NINE and box.id is not None:
+                        bar = bag_conf if name in BAGS else conf
+                        if name in NINE and box.id is not None and float(box.conf) >= bar:
                             found.append((int(box.id), name, float(box.conf), [float(v) for v in box.xyxy[0].tolist()]))
                     frames.append((index / source_fps, found))
             index += 1

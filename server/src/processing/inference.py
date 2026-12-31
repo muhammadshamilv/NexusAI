@@ -41,4 +41,14 @@ def read_video(video_path: str) -> dict:
     _ml()
     from nexus_ml.inference.m1_video import read_video as read
 
-    return read(video_path, str(settings.M1_WEIGHTS), sample_fps=settings.VIDEO_SAMPLE_FPS)
+    return read(
+        video_path, str(settings.M1_WEIGHTS), sample_fps=settings.VIDEO_SAMPLE_FPS,
+        conf=settings.VIDEO_CONF, imgsz=settings.VIDEO_IMGSZ, bag_conf=settings.VIDEO_BAG_CONF,
+    )
+
+
+def read_picture_text(image_path: str) -> str:
+    _ml()
+    from nexus_ml.inference.ocr import read_picture_text as read
+
+    return read(image_path)

@@ -42,15 +42,21 @@ class EvidenceMutationService:
         extension = ""
         video: VideoInfo | None = None
 
+        # A photo or scan of a paper statement is kept as the original; the words are read from it later.
+        is_scan = (
+            kind == EvidenceKind.STATEMENT
+            and upload is not None
+            and upload.name.lower().endswith((".jpg", ".jpeg", ".png"))
+        )
         if upload is not None:
-            limit = {EvidenceKind.IMAGE: IMAGE_MAX_BYTES, EvidenceKind.VIDEO: VIDEO_MAX_BYTES}.get(
-                kind, TEXT_FILE_MAX_BYTES
-            )
+            limit = IMAGE_MAX_BYTES if is_scan else {
+                EvidenceKind.IMAGE: IMAGE_MAX_BYTES, EvidenceKind.VIDEO: VIDEO_MAX_BYTES,
+            }.get(kind, TEXT_FILE_MAX_BYTES)
             try:
                 staged = stage_upload(upload, limit)
             except FileTooLarge:
                 raise ValidationError({"detail": "That file is too large."})
-            if kind == EvidenceKind.IMAGE:
+            if kind == EvidenceKind.IMAGE or is_scan:
                 extension = sniff_image(staged.head) or ""
                 if not extension:
                     staged.path.unlink(missing_ok=True)
@@ -86,7 +92,7 @@ class EvidenceMutationService:
                     camera = Camera.objects.filter(id=data["camera_id"], case_id=case.id).first()
                     if camera is None:
                         raise ValidationError({"detail": "That camera is not in this case."})
-                existing = Evidence.objects.filter(case_id=case.id, sha256=sha256).first()
+                existing = Evidence.objects.filter(case_id=case.id, sha256=sha256, withdrawn_at__isnull=True).first()
                 if existing:
                     raise DuplicateEvidence(existing)
 
@@ -122,7 +128,7 @@ class EvidenceMutationService:
         except IntegrityError:
             # Two identical uploads at the same moment: the database let only one through.
             cleanup(staged, final_path)
-            existing = Evidence.objects.filter(case_id=case.id, sha256=sha256).first()
+            existing = Evidence.objects.filter(case_id=case.id, sha256=sha256, withdrawn_at__isnull=True).first()
             if existing:
                 raise DuplicateEvidence(existing)
             raise

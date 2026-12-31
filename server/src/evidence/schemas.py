@@ -21,9 +21,15 @@ class UploadEvidenceInput(serializers.Serializer):
         has_file = "file" in attrs
         if kind in TEXT_KINDS:
             if has_text == has_file:  # both, or neither
-                raise serializers.ValidationError("Type the text, or choose one .txt file, not both.")
-            if has_file and not attrs["file"].name.lower().endswith(".txt"):
-                raise serializers.ValidationError("Only .txt files are accepted for text for now.")
+                raise serializers.ValidationError("Type the text, or choose one file, not both.")
+            name = attrs["file"].name.lower() if has_file else ""
+            allowed = (".txt", ".jpg", ".jpeg", ".png") if kind == EvidenceKind.STATEMENT else (".txt",)
+            if has_file and not name.endswith(allowed):
+                raise serializers.ValidationError(
+                    "Choose a .txt file, or a photo or scan (JPG or PNG) of a paper statement."
+                    if kind == EvidenceKind.STATEMENT
+                    else "Only .txt files are accepted for text for now."
+                )
             if kind == EvidenceKind.STATEMENT and not attrs.get("witness_label", "").strip():
                 raise serializers.ValidationError(
                     "Give the statement a witness label, like 'Witness 1'. Never a real name."

@@ -79,8 +79,11 @@ class Evidence(models.Model):
     class Meta:
         db_table = "evidence"
         constraints = [
-            # The same file twice in one case is refused by the database itself.
-            models.UniqueConstraint(fields=["case", "sha256"], name="evidence_case_hash_unique"),
+            # The same file twice in one case is refused by the database itself. A withdrawn item stays on
+            # record but no longer counts, so the same file can be added again after a withdrawal.
+            models.UniqueConstraint(
+                fields=["case", "sha256"], condition=Q(withdrawn_at__isnull=True), name="evidence_case_hash_unique"
+            ),
             models.CheckConstraint(
                 condition=Q(withdrawn_at__isnull=True) | ~Q(withdraw_reason=""),
                 name="evidence_withdrawn_has_reason",
