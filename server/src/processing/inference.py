@@ -1,0 +1,37 @@
+"""The only place where the server meets the models in ml/. The web server never imports this file;
+the worker does. Tests replace these two functions, so they never need a GPU or a model file."""
+
+import sys
+
+from django.conf import settings
+
+
+def _ml():
+    if str(settings.ML_ROOT) not in sys.path:
+        sys.path.insert(0, str(settings.ML_ROOT))
+
+
+def read_statement(text: str) -> list[dict]:
+    _ml()
+    from nexus_ml.inference.m4 import extract_spans
+
+    spans = extract_spans(text, str(settings.M4_MODEL_DIR))
+    return [
+        {"tag": s.tag, "text": s.text, "start": s.start, "end": s.end, "confidence": s.confidence}
+        for s in spans
+    ]
+
+
+def detect_picture(image_path: str) -> dict:
+    _ml()
+    from nexus_ml.inference.m1 import detect_picture as detect
+
+    result = detect(image_path, str(settings.M1_WEIGHTS))
+    return {
+        "width": result.width,
+        "height": result.height,
+        "detections": [
+            {"object_class": d.object_class, "confidence": d.confidence, "box": list(d.box), "on_person": d.on_person}
+            for d in result.detections
+        ],
+    }

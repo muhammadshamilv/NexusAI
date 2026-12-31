@@ -70,3 +70,13 @@ CASE_BODY = {
 def evidence_folder(settings, tmp_path):
     """Every test keeps its evidence files in its own temporary folder."""
     settings.EVIDENCE_ROOT = tmp_path / "evidence"
+
+
+@pytest.fixture(autouse=True)
+def run_jobs_at_once():
+    """In tests the background worker is replaced by running the job right away."""
+    from nexus.celery import app
+
+    app.conf.task_always_eager = True
+    yield
+    app.conf.task_always_eager = False
