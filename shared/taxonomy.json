@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
+  "crime_categories": ["theft", "burglary", "robbery", "assault", "vandalism", "abduction", "murder", "sexual_assault", "terrorism", "other"],
   "colours": ["black", "blue", "brown", "green", "grey", "orange", "pink", "purple", "red", "white", "yellow", "mixed", "unknown"],
   "object_classes": ["person", "backpack", "handbag", "suitcase", "bicycle", "car", "motorcycle", "bus", "truck"],
   "upper_types": ["hoodie", "jacket", "shirt", "other", "unknown"],
