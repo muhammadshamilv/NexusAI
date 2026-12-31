@@ -80,3 +80,13 @@ def run_jobs_at_once():
     app.conf.task_always_eager = True
     yield
     app.conf.task_always_eager = False
+
+
+@pytest.fixture(autouse=True)
+def no_video_model(monkeypatch):
+    """Tests never load a real model. A video, by default, has nobody in it."""
+    from processing import inference
+
+    monkeypatch.setattr(
+        inference, "read_video", lambda path: {"width": 160, "height": 120, "frames_read": 20, "tracks": []}
+    )

@@ -14,6 +14,7 @@ SENTENCE = "The man wore a blue hoodie and black jeans and carried a black backp
 ap = argparse.ArgumentParser()
 ap.add_argument("--text", default=SENTENCE)
 ap.add_argument("--image")
+ap.add_argument("--video")
 ap.add_argument("--m4", default="ml/weights/m4_model")
 ap.add_argument("--m1", default="ml/weights/yolo26m.pt")
 a = ap.parse_args()
@@ -32,3 +33,12 @@ if a.image:
     for d in result.detections:
         note = "  <- bag found on a person" if d.on_person else ""
         print(f"  {d.object_class:10s} confidence {d.confidence}  box {[int(v) for v in d.box]}{note}")
+
+if a.video:
+    from nexus_ml.inference.m1_video import read_video
+
+    result = read_video(os.path.expanduser(a.video), os.path.expanduser(a.m1))
+    print(f"\nM1 followed things in the video ({result['width']}x{result['height']}, {result['frames_read']} frames read):")
+    for t in result["tracks"]:
+        holder = f"  (carried by track {t['holder']})" if t["holder"] is not None else ""
+        print(f"  track {t['track_id']:>3}  {t['object_class']:10s} {t['start']:6.1f}s to {t['end']:6.1f}s  {t['direction']}{holder}")

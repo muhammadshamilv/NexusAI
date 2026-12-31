@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -73,13 +75,21 @@ class ProcessingMutationService:
             source = safe_absolute_path(item.file_path)
             relative = relative_path(item.case_id, item.id, "play.mp4")
             make_playable_copy(source, safe_absolute_path(relative), probe_video(source).codec)
-            # Finding people and objects in the video is the next step.
-            return [], {"playable_path": relative, "message": "The video is saved and plays. Reading people and objects in it is not switched on yet."}
+            result = inference.read_video(str(source))  # the slow part: frames, detection, tracking
+            tracks = result["tracks"]
+            message = "" if item.recorded_at else (
+                "This video has no recording time, so it can be searched but is left out of the timeline."
+            )
+            return tracks, {
+                "playable_path": relative, "message": message,
+                "frames_read": result["frames_read"], "tracks": len(tracks),
+            }
         raise ValueError(f"No reader for {item.kind} yet.")
 
     @staticmethod
     def _save(item: Evidence, run: ProcessingRun, drafts) -> None:
         if item.kind == EvidenceKind.VIDEO:
+            ProcessingMutationService._save_video(item, run, drafts)
             return
         if item.kind in TEXT_KINDS:
             Observation.objects.bulk_create(
@@ -113,6 +123,34 @@ class ProcessingMutationService:
         people_rows = [r for r in rows if r.object_class == "person"]
         Observation.objects.bulk_create(people_rows)  # people first, so bags can point at them
         Observation.objects.bulk_create([r for r in rows if r.object_class != "person"])
+
+    @staticmethod
+    def _save_video(item: Evidence, run: ProcessingRun, tracks: list) -> None:
+        """One observation per track, never one per frame. Real time = recorded at + the camera's
+        clock correction + the position in the video."""
+        correction = item.camera.clock_correction_seconds if item.camera_id else 0
+
+        def moment(seconds):
+            if item.recorded_at is None:
+                return None  # no recording time: searchable, but not on the timeline
+            return item.recorded_at + timedelta(seconds=correction + seconds)
+
+        rows = {}
+        for t in tracks:
+            attributes = {"direction": {"value": t["direction"], "confidence": 1.0}}
+            rows[t["track_id"]] = Observation(
+                case_id=item.case_id, evidence=item, run=run, source=ObservationSource.VIDEO,
+                object_class=t["object_class"], attributes=attributes,
+                confidence=min(1.0, max(0.0, t["confidence"])),
+                starts_at=moment(t["start"]), ends_at=moment(t["end"]), camera_id=item.camera_id,
+                box={"width": t["width"], "height": t["height"], "samples": t["samples"],
+                     "video_start": t["start"], "video_end": t["end"]},
+            )
+        for t in tracks:
+            if t["holder"] in rows:
+                rows[t["track_id"]].parent = rows[t["holder"]]
+        Observation.objects.bulk_create([r for r in rows.values() if r.parent is None])
+        Observation.objects.bulk_create([r for r in rows.values() if r.parent is not None])
 
     @staticmethod
     def retry(actor_id, case, evidence_id) -> Evidence:

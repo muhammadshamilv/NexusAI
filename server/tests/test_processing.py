@@ -167,3 +167,85 @@ def test_the_demo_command_makes_a_case_and_reads_its_statement(roles, django_cap
         call_command("load_demo_case", email="demo@example.com", verbosity=0)  # twice: nothing is duplicated
     assert Observation.objects.count() == 2
     assert Evidence.objects.get().status == "ready"
+
+
+# ---- video -------------------------------------------------------------------------------
+
+import shutil
+import subprocess
+from datetime import datetime, timedelta, timezone
+
+needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="no ffmpeg")
+
+
+def a_track(track_id, cls, start, end, holder=None):
+    return {
+        "track_id": track_id, "object_class": cls, "start": start, "end": end, "confidence": 0.9,
+        "direction": "left to right", "samples": [[start, 1, 2, 3, 4], [end, 5, 6, 7, 8]],
+        "width": 160, "height": 120, "holder": holder,
+    }
+
+
+def add_video(lead, case_id, recorded_at=None, correction=0):
+    clip = subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov", "-"],
+        capture_output=True, check=True,
+    ).stdout
+    camera = lead.post(
+        f"/api/cases/{case_id}/cameras", {"name": "Cam 1", "clock_correction_seconds": correction}, format="json"
+    ).json()["id"]
+    body = {"kind": "video", "title": "Gate", "file": SimpleUploadedFile("g.mp4", clip), "camera_id": camera}
+    if recorded_at:
+        body["recorded_at"] = recorded_at
+    return lead.post(f"/api/cases/{case_id}/evidence", body, format="multipart").json()
+
+
+@needs_ffmpeg
+def test_a_video_gives_one_observation_per_track_with_real_times(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    tracks = [a_track(1, "person", 0.5, 4.0), a_track(2, "backpack", 0.5, 4.0, holder=1)]
+    monkeypatch.setattr(inference, "read_video", lambda p: {"width": 160, "height": 120, "frames_read": 20, "tracks": tracks})
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_video(lead, case_id, recorded_at="2026-01-02T22:10:00+05:30", correction=30)
+    assert Evidence.objects.get(id=item["id"]).status == "ready"
+    person = Observation.objects.get(evidence_id=item["id"], object_class="person")
+    bag = Observation.objects.get(evidence_id=item["id"], object_class="backpack")
+    start = datetime(2026, 1, 2, 22, 10, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    # real time = recorded at + camera clock correction + position in the video
+    assert person.starts_at == start + timedelta(seconds=30.5) and person.ends_at == start + timedelta(seconds=34)
+    assert bag.parent_id == person.id and person.source == "video"
+    assert Observation.objects.filter(evidence_id=item["id"]).count() == 2
+
+
+@needs_ffmpeg
+def test_a_video_without_a_recording_time_is_searchable_but_has_no_times(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(
+        inference, "read_video",
+        lambda p: {"width": 160, "height": 120, "frames_read": 5, "tracks": [a_track(1, "car", 1, 3)]},
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_video(lead, case_id)
+    stored = Evidence.objects.get(id=item["id"])
+    assert stored.status == "ready" and "no recording time" in stored.status_message
+    obs = Observation.objects.get(evidence_id=item["id"])
+    assert obs.starts_at is None and obs.ends_at is None
+
+
+@needs_ffmpeg
+def test_reading_a_video_twice_never_doubles_the_observations(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    from processing.mutation import ProcessingMutationService
+
+    monkeypatch.setattr(
+        inference, "read_video",
+        lambda p: {"width": 160, "height": 120, "frames_read": 5, "tracks": [a_track(1, "person", 1, 3)]},
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_video(lead, case_id)
+    ProcessingMutationService.process(item["id"])
+    assert Observation.objects.filter(evidence_id=item["id"]).count() == 1

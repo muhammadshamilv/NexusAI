@@ -35,3 +35,10 @@ def detect_picture(image_path: str) -> dict:
             for d in result.detections
         ],
     }
+
+
+def read_video(video_path: str) -> dict:
+    _ml()
+    from nexus_ml.inference.m1_video import read_video as read
+
+    return read(video_path, str(settings.M1_WEIGHTS), sample_fps=settings.VIDEO_SAMPLE_FPS)
