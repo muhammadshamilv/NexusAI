@@ -2,6 +2,7 @@
 
   uv run --project server --group worker python ml/nexus_ml/inference/check_models.py
   uv run --project server --group worker python ml/nexus_ml/inference/check_models.py --image ~/Downloads/test1.jpg
+  uv run --project server --group worker python ml/nexus_ml/inference/check_models.py --video CLIP.mp4 --conf 0.2 --imgsz 1280
 """
 import argparse
 import os
@@ -15,6 +16,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--text", default=SENTENCE)
 ap.add_argument("--image")
 ap.add_argument("--video")
+ap.add_argument("--conf", type=float, default=0.4, help="video: how sure to be (lower finds more)")
+ap.add_argument("--bag-conf", type=float, default=0.2, help="video: how sure to be about bags")
+ap.add_argument("--imgsz", type=int, default=1280, help="video: detection size (bigger finds small people)")
 ap.add_argument("--m4", default="ml/weights/m4_model")
 ap.add_argument("--m1", default="ml/weights/yolo26m.pt")
 a = ap.parse_args()
@@ -37,7 +41,7 @@ if a.image:
 if a.video:
     from nexus_ml.inference.m1_video import read_video
 
-    result = read_video(os.path.expanduser(a.video), os.path.expanduser(a.m1))
+    result = read_video(os.path.expanduser(a.video), os.path.expanduser(a.m1), conf=a.conf, imgsz=a.imgsz, bag_conf=a.bag_conf)
     print(f"\nM1 followed things in the video ({result['width']}x{result['height']}, {result['frames_read']} frames read):")
     for t in result["tracks"]:
         holder = f"  (carried by track {t['holder']})" if t["holder"] is not None else ""

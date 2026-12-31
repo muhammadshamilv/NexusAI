@@ -13,7 +13,7 @@ from observations.models import Observation, ObservationSource
 
 from . import inference
 from .models import ProcessingRun, RunOutcome
-from .utils import BAGS, NotFailed, failure_sentence, person_carrying
+from .utils import BAGS, NotFailed, NothingReadable, failure_sentence, person_carrying
 
 TEXT_KINDS = {EvidenceKind.STATEMENT, EvidenceKind.REPORT, EvidenceKind.NOTE, EvidenceKind.VEHICLE_INFO}
 
@@ -44,8 +44,11 @@ class ProcessingMutationService:
                 )
             return
 
+        read_text = details.pop("read_text", None)  # only for a photo of a paper statement
         with transaction.atomic():
             Evidence.objects.select_for_update().get(id=item.id)
+            if read_text is not None:
+                Evidence.objects.filter(id=item.id).update(text=read_text)  # the original picture is never changed
             Observation.objects.filter(evidence_id=item.id).delete()  # the same result however many runs
             ProcessingMutationService._save(item, run, drafts)
             run.outcome = RunOutcome.SUCCEEDED
@@ -65,9 +68,18 @@ class ProcessingMutationService:
     @staticmethod
     def _read(item: Evidence):
         if item.kind in TEXT_KINDS:
-            spans = inference.read_statement(item.text)
-            drafts, unmapped = spans_to_drafts(item.text, spans)
-            return drafts, {"spans_found": len(spans), "not_tracked": unmapped}
+            text, extra = item.text, {}
+            if item.kind == EvidenceKind.STATEMENT and item.file_path.lower().endswith((".jpg", ".png")):
+                text = inference.read_picture_text(str(safe_absolute_path(item.file_path)))
+                if not text.strip():
+                    raise NothingReadable()
+                extra = {
+                    "read_text": text,
+                    "message": "The words were read from the picture by the computer. Check them against the paper.",
+                }
+            spans = inference.read_statement(text)
+            drafts, unmapped = spans_to_drafts(text, spans)
+            return drafts, {"spans_found": len(spans), "not_tracked": unmapped, **extra}
         if item.kind == EvidenceKind.IMAGE:
             result = inference.detect_picture(str(safe_absolute_path(item.file_path)))
             return result, {"detections": len(result["detections"]), "image_size": [result["width"], result["height"]]}

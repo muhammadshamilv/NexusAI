@@ -1,0 +1,122 @@
+import { ArrowLeft, LockKeyhole, Unlock } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { useMe } from '../../accounts/config/hooks.ts'
+import { can } from '../../accounts/config/utils.ts'
+import { ApiError } from '../../common/api.ts'
+import { useCase, useUpdateCase } from '../config/hooks.ts'
+import { categoryLabel, formatDateTime } from '../config/utils.ts'
+import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
+import { StatusBadge } from './status-badge.tsx'
+
+const TABS = ['Overview', 'Evidence'] as const
+
+export function CasePage() {
+  const { caseId = '' } = useParams()
+  const me = useMe()
+  const item = useCase(caseId)
+  const update = useUpdateCase(caseId)
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+
+  if (item.isPending) return <p className="text-muted">Loading case…</p>
+  if (item.isError) {
+    const notFound = item.error instanceof ApiError && item.error.status === 404
+    return (
+      <div className="rounded-xl border border-line bg-panel p-10 text-center">
+        <p className="text-ink">{notFound ? 'Case not found.' : item.error.message}</p>
+        <Link to="/cases" className="mt-3 inline-block text-sm font-medium text-brand-400 hover:underline">
+          Back to cases
+        </Link>
+      </div>
+    )
+  }
+
+  const data = item.data
+  const canManage = can(me.data?.permissions, 'case.manage')
+  const closed = data.status === 'closed'
+
+  return (
+    <div>
+      <Link to="/cases" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden /> Cases
+      </Link>
+
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <p className="font-mono text-sm text-muted">{data.reference}</p>
+          <h1 className="text-2xl font-semibold">{data.title}</h1>
+          <div className="mt-2 flex items-center gap-3 text-sm text-body">
+            <StatusBadge status={data.status} />
+            <span>{categoryLabel(data.category)}</span>
+          </div>
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ status: closed ? 'open' : 'closed' })}
+            className="flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-medium text-body hover:bg-raised disabled:opacity-60"
+          >
+            {closed ? <Unlock className="size-4" aria-hidden /> : <LockKeyhole className="size-4" aria-hidden />}
+            {closed ? 'Reopen case' : 'Close case'}
+          </button>
+        )}
+      </div>
+
+      {update.error && (
+        <p role="alert" className="mb-4 rounded-md bg-red-950 px-3 py-2 text-sm text-red-200">
+          {update.error.message}
+        </p>
+      )}
+      {closed && (
+        <p className="mb-4 rounded-md bg-raised px-3 py-2 text-sm text-body">
+          This case is closed. You can read it, but not change it until it is reopened.
+        </p>
+      )}
+
+      <div className="mb-6 flex gap-1 border-b border-line">
+        {TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => setTab(name)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+              tab === name
+                ? 'border-brand-400 text-brand-300'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'Overview' && (
+        <dl className="grid max-w-2xl grid-cols-[10rem_1fr] gap-y-3 rounded-xl border border-line bg-panel p-6 text-sm">
+          <dt className="text-muted">Scene</dt>
+          <dd>{data.scene_name}</dd>
+          <dt className="text-muted">Map position</dt>
+          <dd>
+            {data.scene_latitude !== null && data.scene_longitude !== null
+              ? `${data.scene_latitude}, ${data.scene_longitude}`
+              : 'Not set'}
+          </dd>
+          <dt className="text-muted">Incident started</dt>
+          <dd>{formatDateTime(data.incident_start)}</dd>
+          <dt className="text-muted">Incident ended</dt>
+          <dd>{data.incident_end ? formatDateTime(data.incident_end) : 'Not set'}</dd>
+          <dt className="text-muted">Created</dt>
+          <dd>{formatDateTime(data.created_at)}</dd>
+        </dl>
+      )}
+      {tab === 'Evidence' && (
+        <EvidenceTab
+          caseId={caseId}
+          closed={closed}
+          canUpload={can(me.data?.permissions, 'evidence.upload')}
+          canWithdraw={can(me.data?.permissions, 'evidence.withdraw')}
+        />
+      )}
+    </div>
+  )
+}

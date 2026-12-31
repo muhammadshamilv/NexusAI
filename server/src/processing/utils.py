@@ -25,8 +25,14 @@ def person_carrying(bag_box: list[float], person_boxes: dict) -> object | None:
     return best
 
 
+class NothingReadable(Exception):
+    """The picture of a paper statement had no writing the computer could read."""
+
+
 def failure_sentence(error: BaseException) -> str:
     """A plain sentence for the screen. The technical reason goes to the run, not to the person."""
+    if isinstance(error, NothingReadable):
+        return "No writing could be read from this picture. Try a clearer, straighter photo, or type the statement."
     if isinstance(error, FileNotFoundError):
         return "A file the reader needs is missing. Ask an administrator."
     return "Reading this evidence failed. Try again, and tell an administrator if it keeps failing."

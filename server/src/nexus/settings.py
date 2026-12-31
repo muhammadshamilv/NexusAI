@@ -110,4 +110,7 @@ M4_MODEL_DIR = Path(env("M4_MODEL_DIR", default=str(ML_ROOT / "weights" / "m4_mo
 M1_WEIGHTS = Path(env("M1_WEIGHTS", default=str(ML_ROOT / "weights" / "yolo26m.pt")))
 # Frames read per second of video. The brief says 10: fewer makes tracking unreliable.
 VIDEO_SAMPLE_FPS = env.float("VIDEO_SAMPLE_FPS", default=10.0)
+VIDEO_CONF = env.float("VIDEO_CONF", default=0.4)  # lower finds more, and more mistakes
+VIDEO_BAG_CONF = env.float("VIDEO_BAG_CONF", default=0.2)  # bags are small, so they get a lower bar
+VIDEO_IMGSZ = env.int("VIDEO_IMGSZ", default=1280)  # bigger finds small things (bags at night), but is slower
 MODEL_VERSIONS = {"statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}

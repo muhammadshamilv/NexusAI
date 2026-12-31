@@ -249,3 +249,44 @@ def test_reading_a_video_twice_never_doubles_the_observations(
         item = add_video(lead, case_id)
     ProcessingMutationService.process(item["id"])
     assert Observation.objects.filter(evidence_id=item["id"]).count() == 1
+
+
+def add_scan(client, case_id, name="fir.png", content=PNG):
+    return client.post(
+        f"/api/cases/{case_id}/evidence",
+        {"kind": "statement", "title": "FIR page 1", "witness_label": "Witness 1",
+         "file": SimpleUploadedFile(name, content)},
+    )
+
+
+def test_a_photo_of_a_paper_statement_is_read_into_text_and_then_into_observations(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(inference, "read_picture_text", lambda path: TEXT)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = add_scan(lead, case_id)
+    assert response.status_code == 201
+    item = Evidence.objects.get(id=response.json()["id"])
+    assert item.status == "ready" and item.text == TEXT
+    assert "Check them against the paper" in item.status_message
+    assert item.file_path.endswith(".png") and item.sha256  # the original picture is kept as it came
+    assert Observation.objects.filter(evidence=item).count() == 2
+    assert "read_text" not in ProcessingRun.objects.get().details  # the text is not copied into the run
+
+
+def test_a_photo_with_no_readable_writing_fails_with_a_plain_sentence(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(inference, "read_picture_text", lambda path: "   ")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = add_scan(lead, case_id)
+    item = Evidence.objects.get(id=response.json()["id"])
+    assert item.status == "failed" and "No writing could be read" in item.status_message
+    assert Observation.objects.filter(evidence=item).count() == 0
+
+
+def test_a_statement_photo_must_really_be_a_picture_and_a_pdf_is_refused(lead, case_id):
+    fake = add_scan(lead, case_id, name="fir.png", content=b"not a picture at all")
+    assert fake.status_code == 400
+    pdf = add_scan(lead, case_id, name="fir.pdf", content=b"%PDF-1.4")
+    assert pdf.status_code == 400

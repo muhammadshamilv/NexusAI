@@ -1,0 +1,64 @@
+import type { Evidence, Observation } from './models.ts'
+
+export const evidenceKeys = {
+  list: (caseId: string) => ['cases', caseId, 'evidence'] as const,
+  cameras: (caseId: string) => ['cases', caseId, 'cameras'] as const,
+  observations: (caseId: string) => ['cases', caseId, 'observations'] as const,
+}
+
+export const KIND_LABEL: Record<string, string> = {
+  statement: 'Statement',
+  image: 'Picture',
+  video: 'Video',
+  report: 'Report',
+  note: 'Note',
+  vehicle_info: 'Vehicle information',
+}
+
+export const STATUS_LABEL: Record<string, string> = {
+  queued: 'Waiting',
+  processing: 'Reading…',
+  ready: 'Ready',
+  failed: 'Failed',
+}
+
+export function fileUrl(caseId: string, evidenceId: string): string {
+  return `/api/cases/${caseId}/evidence/${evidenceId}/file`
+}
+
+export function sizeText(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+export function clock(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+// Reading is still going on while anything is waiting or being read: keep asking the server.
+export const isBusy = (items: Evidence[] | undefined) =>
+  items?.some((e) => !e.withdrawn && (e.status === 'queued' || e.status === 'processing')) ?? false
+
+function words(text: string): string {
+  const t = text.replaceAll('_', ' ')
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
+// "Person: upper type hoodie, upper colour blue"
+export function describe(o: Observation): string {
+  const parts = Object.entries(o.attributes).map(([name, a]) => `${name.replaceAll('_', ' ')} ${a.value}`)
+  const label = words(o.object_class)
+  return parts.length ? `${label}: ${parts.join(', ')}` : label
+}
+
+export function observedAt(o: Observation): string | null {
+  if (!o.starts_at) return null
+  const f = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'medium' })
+  const start = f.format(new Date(o.starts_at))
+  return o.ends_at && o.ends_at !== o.starts_at ? `${start} to ${f.format(new Date(o.ends_at))}` : start
+}

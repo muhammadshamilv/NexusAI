@@ -18,6 +18,7 @@ dev = [
 ]
 worker = [
     "pillow>=13.0.0",
+    "pytesseract>=0.3.13",
     "transformers>=5.27.1",
     "ultralytics>=8.4.268",
 ]

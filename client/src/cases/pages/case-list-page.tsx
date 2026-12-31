@@ -1,0 +1,79 @@
+import { Plus } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { useMe } from '../../accounts/config/hooks.ts'
+import { can } from '../../accounts/config/utils.ts'
+import { useCases } from '../config/hooks.ts'
+import { categoryLabel, formatDateTime } from '../config/utils.ts'
+import { StatusBadge } from './status-badge.tsx'
+
+export function CaseListPage() {
+  const me = useMe()
+  const cases = useCases()
+  const navigate = useNavigate()
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Cases</h1>
+        {can(me.data?.permissions, 'case.create') && (
+          <Link
+            to="/cases/new"
+            className="flex items-center gap-1.5 rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          >
+            <Plus className="size-4" aria-hidden />
+            New case
+          </Link>
+        )}
+      </div>
+
+      {cases.isPending && <p className="text-muted">Loading cases…</p>}
+      {cases.isError && (
+        <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-200">
+          {cases.error.message}
+        </p>
+      )}
+      {cases.data && cases.data.length === 0 && (
+        <div className="rounded-xl border border-dashed border-line-strong bg-panel p-10 text-center text-muted">
+          You are not a member of any case yet.
+          {can(me.data?.permissions, 'case.create') && ' Create one to start adding evidence.'}
+        </div>
+      )}
+      {cases.data && cases.data.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-line bg-panel">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-page text-xs uppercase tracking-wide text-muted">
+              <tr>
+                <th className="px-4 py-3">Reference</th>
+                <th className="px-4 py-3">Title</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Scene</th>
+                <th className="px-4 py-3">Incident</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {cases.data.map((item) => (
+                <tr
+                  key={item.id}
+                  tabIndex={0}
+                  className="cursor-pointer hover:bg-raised focus:bg-raised focus:outline-none"
+                  onClick={() => navigate(`/cases/${item.id}`)}
+                  onKeyDown={(event) => event.key === 'Enter' && navigate(`/cases/${item.id}`)}
+                >
+                  <td className="px-4 py-3 font-mono text-body">{item.reference}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{item.title}</td>
+                  <td className="px-4 py-3">{categoryLabel(item.category)}</td>
+                  <td className="px-4 py-3 text-body">{item.scene_name}</td>
+                  <td className="px-4 py-3 text-body">{formatDateTime(item.incident_start)}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={item.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
