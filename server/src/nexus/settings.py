@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "accounts",
     "cases",
     "activity",
+    "evidence",
 ]
 
 MIDDLEWARE = [
@@ -84,3 +85,6 @@ REST_FRAMEWORK = {
 
 # The fixed list of permissions and the default permissions of each role.
 PERMISSIONS_FILE = BASE_DIR.parent.parent / "shared" / "permissions.json"
+
+# Where original evidence files are kept. Outside Git (the data/ folder is ignored).
+EVIDENCE_ROOT = Path(env("EVIDENCE_ROOT", default=str(BASE_DIR.parent.parent / "data" / "evidence")))
