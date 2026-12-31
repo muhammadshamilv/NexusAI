@@ -1,7 +1,7 @@
 from django.db.models.functions import Length
 from rest_framework.exceptions import NotFound
 
-from .models import Case
+from .models import Case, CaseMember
 from .utils import number_from_reference
 
 NOT_FOUND_SENTENCE = "Case not found."
@@ -30,3 +30,7 @@ class CaseQueryService:
             .first()
         )
         return number_from_reference(latest) if latest else 0
+
+    @staticmethod
+    def members_of(case_id) -> list[CaseMember]:
+        return list(CaseMember.objects.filter(case_id=case_id).select_related("user").order_by("created_at"))

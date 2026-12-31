@@ -2,13 +2,15 @@ from datetime import date
 
 from django.db import connection, transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
+
+from accounts.models import User
 
 from activity.mutation import ActivityMutationService
 
 from .models import Case, CaseMember, CaseStatus
 from .query import CaseQueryService
-from .utils import CASE_ENTITY, assert_case_open, format_reference
+from .utils import CASE_ENTITY, LastLead, assert_case_open, format_reference
 
 REFERENCE_LOCK_KEY = 70_001  # one number at a time, so two cases never get the same reference
 
@@ -55,3 +57,38 @@ class CaseMutationService:
                 actor_id, action, CASE_ENTITY, case.id, sentence, case_id=case.id
             )
         return case
+
+
+    @staticmethod
+    def add_member(actor_id, case: Case, email: str, is_lead: bool) -> CaseMember:
+        with transaction.atomic():
+            locked = Case.objects.select_for_update().get(id=case.id)
+            assert_case_open(locked)
+            user = User.objects.filter(email=email.strip().lower(), status="active").first()
+            if user is None:
+                raise NotFound("No active account with that email.")
+            if CaseMember.objects.filter(case_id=case.id, user=user).exists():
+                raise ValidationError({"detail": "That person is already in this case."})
+            member = CaseMember.objects.create(case_id=case.id, user=user, is_lead=is_lead)
+            ActivityMutationService.record(
+                actor_id, "case.member_added", CASE_ENTITY, case.id,
+                f"Added a member to case {case.reference}", case_id=case.id,
+            )
+        return member
+
+    @staticmethod
+    def remove_member(actor_id, case: Case, user_id) -> None:
+        with transaction.atomic():
+            locked = Case.objects.select_for_update().get(id=case.id)
+            assert_case_open(locked)
+            member = CaseMember.objects.filter(case_id=case.id, user_id=user_id).first()
+            if member is None:
+                raise NotFound("That person is not in this case.")
+            leads = CaseMember.objects.filter(case_id=case.id, is_lead=True).count()
+            if member.is_lead and leads <= 1:
+                raise LastLead()
+            member.delete()
+            ActivityMutationService.record(
+                actor_id, "case.member_removed", CASE_ENTITY, case.id,
+                f"Removed a member from case {case.reference}", case_id=case.id,
+            )

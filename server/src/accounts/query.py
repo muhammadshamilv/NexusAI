@@ -17,3 +17,20 @@ class AccountQueryService:
         allowed |= {o.permission for o in overrides if o.effect == OverrideEffect.GRANT}
         allowed -= {o.permission for o in overrides if o.effect == OverrideEffect.DENY}
         return allowed
+
+
+    @staticmethod
+    def list_users() -> list:
+        from .models import User
+
+        return list(User.objects.select_related("role").order_by("email"))
+
+    @staticmethod
+    def list_roles() -> list[dict]:
+        from .models import Role
+
+        rows = []
+        for role in Role.objects.order_by("id"):
+            permissions = RolePermission.objects.filter(role=role).values_list("permission", flat=True)
+            rows.append({"id": str(role.id), "name": role.name, "permissions": sorted(permissions)})
+        return rows

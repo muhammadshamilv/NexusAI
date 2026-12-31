@@ -4,8 +4,17 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from accounts.routes import CsrfRoute, MeRoute, SignInRoute, SignOutRoute
-from cases.routes import CaseDetailRoute, CaseListRoute
+from accounts.routes import (
+    ChangePasswordRoute,
+    CsrfRoute,
+    MeRoute,
+    RoleListRoute,
+    SignInRoute,
+    SignOutRoute,
+    UserDetailRoute,
+    UserListRoute,
+)
+from cases.routes import CaseDetailRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
 from observations.routes import ObservationListRoute
 from processing.routes import EvidenceRetryRoute
 from evidence.routes import (
@@ -32,8 +41,14 @@ urlpatterns = [
     path("api/auth/sign-in", SignInRoute.as_view()),
     path("api/auth/sign-out", SignOutRoute.as_view()),
     path("api/auth/me", MeRoute.as_view()),
+    path("api/auth/change-password", ChangePasswordRoute.as_view()),
+    path("api/users", UserListRoute.as_view()),
+    path("api/users/<uuid:user_id>", UserDetailRoute.as_view()),
+    path("api/roles", RoleListRoute.as_view()),
     path("api/cases", CaseListRoute.as_view()),
     path("api/cases/<uuid:case_id>", CaseDetailRoute.as_view()),
+    path("api/cases/<uuid:case_id>/members", CaseMemberListRoute.as_view()),
+    path("api/cases/<uuid:case_id>/members/<uuid:user_id>", CaseMemberDetailRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence", EvidenceListRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>", EvidenceDetailRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/file", EvidenceFileRoute.as_view()),

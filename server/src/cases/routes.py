@@ -6,8 +6,8 @@ from accounts.utils import require_permission
 
 from .mutation import CaseMutationService
 from .query import CaseQueryService
-from .schemas import CreateCaseInput, UpdateCaseInput
-from .utils import to_case_detail, to_case_summary
+from .schemas import AddMemberInput, CreateCaseInput, UpdateCaseInput
+from .utils import to_case_detail, to_case_summary, to_member
 
 
 class CaseListRoute(APIView):
@@ -37,3 +37,28 @@ class CaseDetailRoute(APIView):
         data.is_valid(raise_exception=True)
         case = CaseMutationService.update(request.user.id, case_id, dict(data.validated_data))
         return Response(to_case_detail(case))
+
+
+class CaseMemberListRoute(APIView):
+    @require_permission("case.view")
+    def get(self, request: Request, case_id) -> Response:
+        case = CaseQueryService.get_for_member(case_id, request.user.id)
+        return Response([to_member(m) for m in CaseQueryService.members_of(case.id)])
+
+    @require_permission("case.manage")
+    def post(self, request: Request, case_id) -> Response:
+        case = CaseQueryService.get_for_member(case_id, request.user.id)
+        data = AddMemberInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        member = CaseMutationService.add_member(
+            request.user.id, case, data.validated_data["email"], data.validated_data["is_lead"]
+        )
+        return Response(to_member(member), status=201)
+
+
+class CaseMemberDetailRoute(APIView):
+    @require_permission("case.manage")
+    def delete(self, request: Request, case_id, user_id) -> Response:
+        case = CaseQueryService.get_for_member(case_id, request.user.id)
+        CaseMutationService.remove_member(request.user.id, case, user_id)
+        return Response(status=204)
