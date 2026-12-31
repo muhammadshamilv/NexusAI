@@ -12,13 +12,13 @@ DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "accounts",
 ]
 
 MIDDLEWARE = [
@@ -51,6 +51,20 @@ TEMPLATES = [
 WSGI_APPLICATION = "nexus.wsgi.application"
 
 DATABASES = {"default": env.db("DATABASE_URL")}
+
+# People sign in with an email, so we use our own User model (accounts.User).
+# This must be set before the first migration.
+AUTH_USER_MODEL = "accounts.User"
+
+# Only argon2 (the brief's rule). Django's Argon2PasswordHasher uses argon2id.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]
+
+# Sign-in cookie: not readable by JavaScript, not sent from other sites,
+# and HTTPS-only everywhere except local work (DEBUG on).
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
