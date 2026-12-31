@@ -311,6 +311,34 @@ def make_all(n_families, n_single, seed, tax_path=None):
     return cases
 
 
+ABDUCTION_ACTIONS = ["arrive", "threaten", "take", "drive"]     # our own assumption, said in the report
+
+
+def make_abduction(n_families, n_single, seed, start_id, tax_path=None):
+    """Extra cases for the new 'abduction' category. Separate random stream, so the
+    original cases (and the M5 numbers) do not change. Split by whole family, 70/15/15."""
+    rng, rs = random.Random(seed + 1000), np.random.RandomState(seed + 1000)
+    T = load_tax(tax_path)
+    groups = []
+    for f in range(n_families + n_single):
+        fam = {"category": "abduction", "actions": list(ABDUCTION_ACTIONS),
+               "place": rng.choice(["station", "street", "car park", "school"]),
+               "vehicle": rng.choice(["car", "car", "motorcycle"]), "hour": rng.choice([21, 23, 2, 18, 15])}
+        groups.append((f"abd{f}" if f < n_families else f"abdsolo{f}", fam, 3 if f < n_families else 1))
+    order = list(range(len(groups)))
+    rng.shuffle(order)
+    n = len(groups)
+    split_of = {gi: ("train" if r < 0.7 * n else "val" if r < 0.85 * n else "test") for r, gi in enumerate(order)}
+    cases, cid = [], start_id
+    for gi, (fid, fam, k) in enumerate(groups):
+        for _ in range(k):
+            c = make_case(f"case{cid}", fid, rng, rs, T, fam)
+            c["split"] = split_of[gi]
+            cases.append(c)
+            cid += 1
+    return cases
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -318,8 +346,12 @@ def main():
     ap.add_argument("--n-single", type=int, default=120)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--taxonomy", default="")
+    ap.add_argument("--abduction-families", type=int, default=0)
+    ap.add_argument("--abduction-single", type=int, default=0)
     a = ap.parse_args()
     cases = make_all(a.n_families, a.n_single, a.seed, a.taxonomy or None)
+    if a.abduction_families or a.abduction_single:
+        cases += make_abduction(a.abduction_families, a.abduction_single, a.seed, len(cases), a.taxonomy or None)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as f:
         for c in cases:
