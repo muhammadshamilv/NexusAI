@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from accounts.routes import CsrfRoute, MeRoute, SignInRoute, SignOutRoute
+from cases.routes import CaseDetailRoute, CaseListRoute
 
 
 @api_view(["GET"])
@@ -22,4 +23,6 @@ urlpatterns = [
     path("api/auth/sign-in", SignInRoute.as_view()),
     path("api/auth/sign-out", SignOutRoute.as_view()),
     path("api/auth/me", MeRoute.as_view()),
+    path("api/cases", CaseListRoute.as_view()),
+    path("api/cases/<uuid:case_id>", CaseDetailRoute.as_view()),
 ]

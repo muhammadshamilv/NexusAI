@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "accounts",
     "cases",
+    "activity",
 ]
 
 MIDDLEWARE = [
@@ -80,3 +81,6 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
+
+# The fixed list of permissions and the default permissions of each role.
+PERMISSIONS_FILE = BASE_DIR.parent.parent / "shared" / "permissions.json"
