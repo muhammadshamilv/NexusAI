@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.db import connection
 from django.urls import path
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -36,6 +37,7 @@ def health(request):
 
 
 urlpatterns = [
+    path("admin/", admin.site.urls),
     path("api/health", health),
     path("api/auth/csrf", CsrfRoute.as_view()),
     path("api/auth/sign-in", SignInRoute.as_view()),

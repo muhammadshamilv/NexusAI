@@ -47,6 +47,9 @@ class User(AbstractBaseUser):
     status = models.CharField(
         max_length=10, choices=UserStatus.choices, default=UserStatus.ACTIVE
     )
+    # Lets this person open the Django admin page on the developer's own computer. It gives no extra
+    # power on the website itself, where roles and permissions decide everything.
+    is_staff = models.BooleanField(default=False)
     failed_login_count = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -69,6 +72,14 @@ class User(AbstractBaseUser):
     @property
     def is_active(self) -> bool:
         return self.status == UserStatus.ACTIVE
+
+    # The admin page asks these two questions. Staff may open it; what each page allows is decided by
+    # that page's own admin class (many are look-only, and none can delete).
+    def has_perm(self, perm: str, obj=None) -> bool:
+        return self.is_active and self.is_staff
+
+    def has_module_perms(self, app_label: str) -> bool:
+        return self.is_active and self.is_staff
 
     def __str__(self) -> str:
         return self.email
