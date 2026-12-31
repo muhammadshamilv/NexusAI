@@ -6,6 +6,8 @@ from rest_framework.response import Response
 
 from accounts.routes import CsrfRoute, MeRoute, SignInRoute, SignOutRoute
 from cases.routes import CaseDetailRoute, CaseListRoute
+from observations.routes import ObservationListRoute
+from processing.routes import EvidenceRetryRoute
 from evidence.routes import (
     CameraListRoute,
     EvidenceDetailRoute,
@@ -36,5 +38,7 @@ urlpatterns = [
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>", EvidenceDetailRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/file", EvidenceFileRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/withdraw", EvidenceWithdrawRoute.as_view()),
+    path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/retry", EvidenceRetryRoute.as_view()),
     path("api/cases/<uuid:case_id>/cameras", CameraListRoute.as_view()),
+    path("api/cases/<uuid:case_id>/observations", ObservationListRoute.as_view()),
 ]

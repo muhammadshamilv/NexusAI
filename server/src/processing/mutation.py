@@ -1,0 +1,129 @@
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from activity.mutation import ActivityMutationService
+from evidence.files import safe_absolute_path
+from evidence.models import Evidence, EvidenceKind, EvidenceStatus
+from observations.mapper import spans_to_drafts
+from observations.models import Observation, ObservationSource
+
+from . import inference
+from .models import ProcessingRun, RunOutcome
+from .utils import BAGS, NotFailed, failure_sentence, person_carrying
+
+TEXT_KINDS = {EvidenceKind.STATEMENT, EvidenceKind.REPORT, EvidenceKind.NOTE, EvidenceKind.VEHICLE_INFO}
+
+
+class ProcessingMutationService:
+    @staticmethod
+    def process(evidence_id) -> None:
+        """Read one piece of evidence. Safe to run twice: a second run replaces, never adds."""
+        with transaction.atomic():
+            item = Evidence.objects.select_for_update().filter(id=evidence_id).first()
+            if item is None or item.withdrawn_at is not None:
+                return  # gone or withdrawn: nothing to do
+            item.status = EvidenceStatus.PROCESSING
+            item.status_message = ""
+            item.save(update_fields=["status", "status_message"])
+            run = ProcessingRun.objects.create(evidence=item, model_versions=dict(settings.MODEL_VERSIONS))
+
+        try:
+            drafts, details = ProcessingMutationService._read(item)  # the slow part, outside any transaction
+        except Exception as error:  # one file failing never stops the others
+            with transaction.atomic():
+                run.outcome = RunOutcome.FAILED
+                run.finished_at = timezone.now()
+                run.details = {"error": f"{type(error).__name__}: {error}"[:500]}
+                run.save(update_fields=["outcome", "finished_at", "details"])
+                Evidence.objects.filter(id=item.id).update(
+                    status=EvidenceStatus.FAILED, status_message=failure_sentence(error)
+                )
+            return
+
+        with transaction.atomic():
+            Evidence.objects.select_for_update().get(id=item.id)
+            Observation.objects.filter(evidence_id=item.id).delete()  # the same result however many runs
+            ProcessingMutationService._save(item, run, drafts)
+            run.outcome = RunOutcome.SUCCEEDED
+            run.finished_at = timezone.now()
+            run.observation_count = len(drafts)
+            run.details = details
+            run.save(update_fields=["outcome", "finished_at", "observation_count", "details"])
+            Evidence.objects.filter(id=item.id).update(status=EvidenceStatus.READY, status_message="")
+            ActivityMutationService.record(
+                None, "evidence.processed", "evidence", item.id,
+                f"Read {item.kind.replace('_', ' ')} evidence: {len(drafts)} observations", case_id=item.case_id,
+            )
+
+    @staticmethod
+    def _read(item: Evidence):
+        if item.kind in TEXT_KINDS:
+            spans = inference.read_statement(item.text)
+            drafts, unmapped = spans_to_drafts(item.text, spans)
+            return drafts, {"spans_found": len(spans), "not_tracked": unmapped}
+        if item.kind == EvidenceKind.IMAGE:
+            result = inference.detect_picture(str(safe_absolute_path(item.file_path)))
+            return result, {"detections": len(result["detections"]), "image_size": [result["width"], result["height"]]}
+        raise ValueError(f"No reader for {item.kind} yet.")
+
+    @staticmethod
+    def _save(item: Evidence, run: ProcessingRun, drafts) -> None:
+        if item.kind in TEXT_KINDS:
+            Observation.objects.bulk_create(
+                Observation(
+                    case_id=item.case_id, evidence=item, run=run, source=ObservationSource.TEXT,
+                    object_class=d.object_class, attributes=d.attributes, confidence=d.confidence,
+                    text_start=d.text_start, text_end=d.text_end, is_negated=d.is_negated,
+                    is_uncertain=d.is_uncertain,
+                )
+                for d in drafts
+            )
+            return
+        # A picture: one observation per box. A bag sitting on a person is attached to that person.
+        rows, people = [], {}
+        for index, d in enumerate(drafts["detections"]):
+            x1, y1, x2, y2 = d["box"]
+            observation = Observation(
+                case_id=item.case_id, evidence=item, run=run, source=ObservationSource.IMAGE,
+                object_class=d["object_class"], attributes={}, confidence=min(1.0, max(0.0, d["confidence"])),
+                box={"x1": x1, "y1": y1, "x2": x2, "y2": y2, "width": drafts["width"], "height": drafts["height"]},
+                starts_at=item.recorded_at, ends_at=item.recorded_at, camera_id=item.camera_id,
+            )
+            rows.append(observation)
+            if d["object_class"] == "person":
+                people[index] = d["box"]
+        for index, d in enumerate(drafts["detections"]):
+            if d["object_class"] in BAGS:
+                owner = person_carrying(d["box"], people)
+                if owner is not None:
+                    rows[index].parent = rows[owner]
+        people_rows = [r for r in rows if r.object_class == "person"]
+        Observation.objects.bulk_create(people_rows)  # people first, so bags can point at them
+        Observation.objects.bulk_create([r for r in rows if r.object_class != "person"])
+
+    @staticmethod
+    def retry(actor_id, case, evidence_id) -> Evidence:
+        with transaction.atomic():
+            item = Evidence.objects.select_for_update().get(id=evidence_id, case_id=case.id)
+            if item.withdrawn_at is not None:
+                raise ValidationError({"detail": "This evidence is withdrawn."})
+            if item.status != EvidenceStatus.FAILED:
+                raise NotFailed()
+            item.status = EvidenceStatus.QUEUED
+            item.status_message = ""
+            item.save(update_fields=["status", "status_message"])
+            ActivityMutationService.record(
+                actor_id, "evidence.retried", "evidence", item.id,
+                f"Tried reading evidence again in case {case.reference}", case_id=case.id,
+            )
+            queue_processing(item.id)
+        return item
+
+
+def queue_processing(evidence_id) -> None:
+    """Send the job to the worker only after the database change is saved."""
+    from .tasks import process_evidence
+
+    transaction.on_commit(lambda: process_evidence.delay(str(evidence_id)))

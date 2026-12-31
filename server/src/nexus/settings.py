@@ -22,6 +22,8 @@ INSTALLED_APPS = [
     "cases",
     "activity",
     "evidence",
+    "observations",
+    "processing",
 ]
 
 MIDDLEWARE = [
@@ -88,3 +90,18 @@ PERMISSIONS_FILE = BASE_DIR.parent.parent / "shared" / "permissions.json"
 
 # Where original evidence files are kept. Outside Git (the data/ folder is ignored).
 EVIDENCE_ROOT = Path(env("EVIDENCE_ROOT", default=str(BASE_DIR.parent.parent / "data" / "evidence")))
+
+# The shared list of colours, object classes and synonyms.
+TAXONOMY_FILE = BASE_DIR.parent.parent / "shared" / "taxonomy.json"
+
+# Background work (Celery + Redis). A worker process reads evidence one file at a time.
+CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CELERY_TASK_ACKS_LATE = True  # a task that dies halfway is run again
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TIMEZONE = TIME_ZONE
+
+# The AI models (outside Git). The worker loads them, the web server never does.
+ML_ROOT = BASE_DIR.parent.parent / "ml"
+M4_MODEL_DIR = Path(env("M4_MODEL_DIR", default=str(ML_ROOT / "weights" / "m4_model")))
+M1_WEIGHTS = Path(env("M1_WEIGHTS", default=str(ML_ROOT / "weights" / "yolo26m.pt")))
+MODEL_VERSIONS = {"statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}

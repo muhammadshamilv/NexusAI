@@ -9,6 +9,8 @@ from activity.mutation import ActivityMutationService
 from cases.models import Case
 from cases.utils import assert_case_open
 
+from processing.mutation import queue_processing
+
 from .files import (
     IMAGE_MAX_BYTES,
     TEXT_FILE_MAX_BYTES,
@@ -94,6 +96,7 @@ class EvidenceMutationService:
                     f"Added {kind.replace('_', ' ')} evidence to case {case.reference}",
                     case_id=case.id,
                 )
+                queue_processing(item.id)  # the worker starts after the row is saved
         except IntegrityError:
             # Two identical uploads at the same moment: the database let only one through.
             cleanup(staged, final_path)
