@@ -64,3 +64,9 @@ CASE_BODY = {
     "scene_name": "Jewellery shop, Main Road",
     "incident_start": "2026-01-02T21:30:00+05:30",
 }
+
+
+@pytest.fixture(autouse=True)
+def evidence_folder(settings, tmp_path):
+    """Every test keeps its evidence files in its own temporary folder."""
+    settings.EVIDENCE_ROOT = tmp_path / "evidence"
