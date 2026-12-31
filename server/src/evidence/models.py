@@ -45,6 +45,9 @@ class Camera(models.Model):
             ),
         ]
 
+    def __str__(self) -> str:
+        return self.name
+
 
 class Evidence(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -90,3 +93,6 @@ class Evidence(models.Model):
             ),
         ]
         indexes = [models.Index(fields=["case", "created_at"], name="evidence_case_idx")]
+
+    def __str__(self) -> str:
+        return self.title
