@@ -7,9 +7,10 @@ import { ApiError } from '../../common/api.ts'
 import { useCase, useUpdateCase } from '../config/hooks.ts'
 import { categoryLabel, formatDateTime } from '../config/utils.ts'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
+import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
 import { StatusBadge } from './status-badge.tsx'
 
-const TABS = ['Overview', 'Evidence'] as const
+const TABS = ['Overview', 'Evidence', 'Timeline'] as const
 
 export function CasePage() {
   const { caseId = '' } = useParams()
@@ -116,6 +117,9 @@ export function CasePage() {
           canUpload={can(me.data?.permissions, 'evidence.upload')}
           canWithdraw={can(me.data?.permissions, 'evidence.withdraw')}
         />
+      )}
+      {tab === 'Timeline' && (
+        <TimelineTab caseId={caseId} incidentStart={data.incident_start} incidentEnd={data.incident_end} />
       )}
     </div>
   )

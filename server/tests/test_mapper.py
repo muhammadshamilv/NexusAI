@@ -95,3 +95,26 @@ def test_a_colour_in_one_sentence_is_not_joined_to_an_item_in_the_next():
     text = "He wore blue. A hoodie was found."
     drafts, _ = map_text(text, [("blue", "COLOUR", .9), ("hoodie", "CLOTHING", .9)])
     assert "upper_colour" not in drafts[0].attributes
+
+
+def test_a_tote_bag_is_one_bag_not_two():
+    text = "A woman with a red tote bag walked past"
+    drafts, unmapped = map_text(text, [("red", "COLOUR", .9), ("tote", "OBJECT", .8), ("bag", "OBJECT", .9)])
+    assert len(drafts) == 1 and not unmapped
+    assert drafts[0].attributes["carried"]["value"] == "bag"
+    assert drafts[0].attributes["carried_colour"]["value"] == "red"
+    assert text[drafts[0].text_start : drafts[0].text_end] == "red tote bag"  # the highlight covers all of it
+
+
+def test_two_different_bags_stay_two_bags():
+    text = "He had a red tote and a black backpack"
+    drafts, _ = map_text(text, [("red", "COLOUR", .9), ("tote", "OBJECT", .8), ("black", "COLOUR", .9),
+                                ("backpack", "OBJECT", .9)])
+    assert len(drafts) == 2
+
+
+def test_a_hat_keeps_its_colour():
+    text = "he had a black cap pulled down low"
+    drafts, _ = map_text(text, [("black", "COLOUR", .9), ("cap", "CLOTHING", .9)])
+    assert drafts[0].attributes["headwear"]["value"] == "hat"
+    assert drafts[0].attributes["headwear_colour"]["value"] == "black"
