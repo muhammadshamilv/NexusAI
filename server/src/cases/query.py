@@ -34,4 +34,4 @@ class CaseQueryService:
 
     @staticmethod
     def members_of(case_id) -> list[CaseMember]:
-        return list(CaseMember.objects.filter(case_id=case_id).select_related("user").order_by("created_at"))
+        return list(CaseMember.objects.filter(case_id=case_id).select_related("user", "user__role").order_by("created_at"))

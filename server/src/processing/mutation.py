@@ -84,6 +84,13 @@ class ProcessingMutationService:
                 None, "evidence.processed", "evidence", item.id,
                 f"Read {item.kind.replace('_', ' ')} evidence: {len(drafts)} observations", case_id=item.case_id,
             )
+        if item.kind in (EvidenceKind.VIDEO, EvidenceKind.IMAGE):
+            try:  # numbers for search by sentence are an extra, made after the reading is saved
+                from search.embedding import index_people
+
+                index_people(item.id)
+            except Exception:
+                logger.exception("Making search numbers failed for evidence %s", item.id)
 
     @staticmethod
     def _read(item: Evidence):

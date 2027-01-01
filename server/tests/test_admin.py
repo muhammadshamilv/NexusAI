@@ -52,24 +52,13 @@ def admin_client(admin):
     return admin  # the fixture is already a signed-in client
 
 
-def test_an_admin_creates_a_user_who_can_then_sign_in(admin_client):
-    response = admin_client.post("/api/users", new_user_body(), format="json")
-    assert response.status_code == 201
-    assert "password" not in response.json()
-    user = User.objects.get(email="new@example.com")
-    assert user.check_password("starter-password-1") and user.role.name == "Investigator"
-    assert not ActivityLog.objects.filter(sentence__icontains="starter-password").exists()
-
-
-def test_a_duplicate_email_and_a_weak_password_are_refused(admin_client):
-    admin_client.post("/api/users", new_user_body(), format="json")
-    assert admin_client.post("/api/users", new_user_body(email="NEW@example.com"), format="json").status_code == 409
-    assert admin_client.post("/api/users", new_user_body("b@example.com", password="short"), format="json").status_code == 400
+def test_an_admin_can_no_longer_create_an_account_or_set_a_password(admin_client):
+    assert admin_client.post("/api/users", new_user_body(), format="json").status_code == 405
 
 
 def test_only_people_with_users_manage_can_use_these_routes(lead, viewer):
     assert lead.get("/api/users").status_code == 403
-    assert viewer.post("/api/users", new_user_body(), format="json").status_code == 403
+    assert viewer.get("/api/users").status_code == 403
     assert lead.get("/api/roles").status_code == 403
 
 

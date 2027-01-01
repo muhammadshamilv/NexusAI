@@ -1,33 +1,12 @@
-import { Check, CircleAlert, Eye, Minus, RefreshCw, X } from 'lucide-react'
+import { CircleAlert, Eye, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
+import { SearchPanel } from '../../search/pages/search-tab.tsx'
+import { ReasonLine } from './reason-line.tsx'
 import { SeeIt } from './see-it.tsx'
 import { formatDateTime } from '../../cases/config/utils.ts'
 import { useLinks, useRefreshLinks, useReviewLink } from '../config/hooks.ts'
-import type { Link, Reason, Strength } from '../config/models.ts'
-import { isRejected, STRENGTH_WORD, timeRange } from '../config/utils.ts'
-
-const STRENGTH_STYLE: Record<Strength, string> = {
-  strong: 'bg-emerald-950 text-emerald-300 ring-emerald-400/30',
-  moderate: 'bg-amber-950 text-amber-300 ring-amber-400/30',
-  weak: 'bg-raised text-body ring-slate-400/30',
-}
-
-function ReasonLine({ reason }: { reason: Reason }) {
-  const icon =
-    reason.kind === 'support' ? (
-      <Check className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-label="Supports" />
-    ) : reason.kind === 'conflict' ? (
-      <X className="mt-0.5 size-4 shrink-0 text-red-400" aria-label="Does not match" />
-    ) : (
-      <Minus className="mt-0.5 size-4 shrink-0 text-muted" aria-label="Note" />
-    )
-  return (
-    <li className="flex gap-2 text-sm">
-      {icon}
-      <span className={reason.kind === 'note' ? 'text-muted' : 'text-body'}>{reason.text}</span>
-    </li>
-  )
-}
+import type { Link, Strength } from '../config/models.ts'
+import { isRejected, STRENGTH_STYLE, STRENGTH_WORD, timeRange } from '../config/utils.ts'
 
 function LinkCard({ caseId, link, canReview, pending, onDecide }: {
   caseId: string
@@ -83,7 +62,7 @@ function LinkCard({ caseId, link, canReview, pending, onDecide }: {
 
       {seeing && (
         <div className="mt-4 rounded-md bg-page p-3">
-          <SeeIt caseId={caseId} link={link} />
+          <SeeIt caseId={caseId} observationId={link.observation_b_id} evidenceId={link.evidence_b_id} />
         </div>
       )}
 
@@ -175,17 +154,27 @@ function LinkGroup({ caseId, group, canReview, pending, onDecide }: {
   )
 }
 
-export function LinksTab({ caseId, canReview, closed }: { caseId: string; canReview: boolean; closed: boolean }) {
+export type LinkFilter = 'all' | 'waiting' | 'accepted'
+const FILTERS: { key: LinkFilter; name: string }[] = [
+  { key: 'all', name: 'All' },
+  { key: 'waiting', name: 'Waiting for you' },
+  { key: 'accepted', name: 'Accepted' },
+]
+
+function LinksList({ caseId, canReview, closed, initialFilter }: { caseId: string; canReview: boolean; closed: boolean; initialFilter: LinkFilter }) {
   const links = useLinks(caseId)
   const refresh = useRefreshLinks(caseId)
   const review = useReviewLink(caseId)
   const [showRejected, setShowRejected] = useState(false)
+  const [filter, setFilter] = useState<LinkFilter>(initialFilter)
 
   if (links.isPending) return <p className="text-muted">Loading links…</p>
   if (links.isError) return <p className="text-red-300">{links.error.message}</p>
 
   const all = links.data
-  const shown = all.filter((l) => showRejected || !isRejected(l))
+  const shown = all.filter((l) =>
+    filter === 'accepted' ? l.decision === 'relevant' : filter === 'waiting' ? l.decision === null : showRejected || !isRejected(l),
+  )
   const rejectedCount = all.filter(isRejected).length
   const canDecide = canReview && !closed
   const error = review.error ?? refresh.error
@@ -193,10 +182,7 @@ export function LinksTab({ caseId, canReview, closed }: { caseId: string; canRev
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted">
-          Suggestions from the computer: where what a statement says matches what a video or picture shows. Each one
-          says why, and what does not match. A suggestion is never a fact. You accept or reject each one.
-        </p>
+        <p className="text-sm text-muted">Suggestions only. You accept or reject each one.</p>
         {canDecide && (
           <button
             type="button"
@@ -224,17 +210,37 @@ export function LinksTab({ caseId, canReview, closed }: { caseId: string; canRev
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-4 text-sm text-body">
-            <span>
-              {shown.length} possible link{shown.length === 1 ? '' : 's'} · {all.filter((l) => l.decision === 'relevant').length}{' '}
-              accepted
+            <span className="flex gap-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFilter(f.key)}
+                  className={`rounded-full border px-3 py-1 ${filter === f.key ? 'border-brand-400 bg-raised text-ink' : 'border-line text-muted hover:bg-raised'}`}
+                >
+                  {f.name}
+                </button>
+              ))}
             </span>
-            {rejectedCount > 0 && (
+            <span>
+              {filter === 'accepted'
+                ? `${shown.length} accepted link${shown.length === 1 ? '' : 's'}`
+                : filter === 'waiting'
+                  ? `${shown.length} waiting for you`
+                  : `${shown.length} possible link${shown.length === 1 ? '' : 's'} · ${all.filter((l) => l.decision === 'relevant').length} accepted`}
+            </span>
+            {filter === 'all' && rejectedCount > 0 && (
               <label className="flex items-center gap-1.5 text-muted">
                 <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} />
                 Show {rejectedCount} rejected
               </label>
             )}
           </div>
+          {shown.length === 0 && (
+            <p className="rounded-xl border border-dashed border-line-strong bg-panel p-6 text-center text-muted">
+              {filter === 'accepted' ? 'You have not accepted any link yet.' : 'Nothing is waiting for you.'}
+            </p>
+          )}
           <div className="space-y-6">
             {groupLinks(shown).map((group) => (
               <LinkGroup
@@ -249,6 +255,19 @@ export function LinksTab({ caseId, canReview, closed }: { caseId: string; canRev
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+// One tab: search at the top, all the links below it.
+export function LinksTab({ caseId, canReview, canSearch, closed, initialFilter = 'all' }: { caseId: string; canReview: boolean; canSearch: boolean; closed: boolean; initialFilter?: LinkFilter }) {
+  return (
+    <div className="space-y-8">
+      <SearchPanel caseId={caseId} canSearch={canSearch} canReview={canReview} />
+      <div>
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">All links</h2>
+        <LinksList caseId={caseId} canReview={canReview} closed={closed} initialFilter={initialFilter} />
+      </div>
     </div>
   )
 }

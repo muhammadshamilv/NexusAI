@@ -90,3 +90,13 @@ def no_video_model(monkeypatch):
     monkeypatch.setattr(
         inference, "read_video", lambda path: {"width": 160, "height": 120, "frames_read": 20, "tracks": []}
     )
+
+
+@pytest.fixture(autouse=True)
+def no_picture_model(monkeypatch):
+    """Tests never load the picture model: people get made-up numbers, and a search sentence gets none."""
+    from processing import inference
+    from search import embedding
+
+    monkeypatch.setattr(inference, "embed_people", lambda crops: [[1.0, 0.0] for _ in crops])
+    monkeypatch.setattr(embedding, "text_vector", lambda text: None)

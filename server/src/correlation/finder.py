@@ -121,8 +121,9 @@ def _compare_attributes(stmt: dict, other: dict) -> list[dict]:
     return rows
 
 
-def compare(stmt: dict, other: dict) -> dict | None:
-    """Compare one statement item with one item from a camera or picture. None means: no link."""
+def compare(stmt: dict, other: dict, voice: str = "the statement") -> dict | None:
+    """Compare one statement item (or a search, with voice="your search") with one item from a camera or
+    picture. None means: no link."""
     if stmt["is_negated"] or stmt["object_class"] != other["object_class"]:
         return None
     rows = _compare_attributes(stmt, other)
@@ -149,30 +150,30 @@ def compare(stmt: dict, other: dict) -> dict | None:
     for row in rows:
         weight = share["attributes"] / len(rows) * weight_of(row) if row["agrees"] else 0.0
         if row.get("close"):
-            text = (f"{row['label']} is close: the statement says {row['said']}, the {word} shows {row['seen']}. "
+            text = (f"{row['label']} is close: {voice} says {row['said']}, the {word} shows {row['seen']}. "
                     "These two are easy to confuse on camera, so this counts as half a match")
         elif row["agrees"]:
-            text = f"{row['label']}: the statement says {row['said']}, and the {word} shows {row['seen']}"
+            text = f"{row['label']}: {voice} says {row['said']}, and the {word} shows {row['seen']}"
         else:
-            text = f"{row['label']} differs: the statement says {row['said']}, the {word} shows {row['seen']}"
+            text = f"{row['label']} differs: {voice} says {row['said']}, the {word} shows {row['seen']}"
         if row.get("checked"):
             text += f" (a person checked this {word} colour)"
         reasons.append({"code": row["code"], "kind": "support" if row["agrees"] else "conflict",
                         "supports": row["agrees"], "text": text, "weight": weight, "pointer": _pointer(other)})
 
     if closeness is None:
-        why = ("The statement gives no single time" if stmt["starts_at"] is None
+        why = (f"{voice[0].upper()}{voice[1:]} gives no single time" if stmt["starts_at"] is None
                else f"This {word} has no recording time")
         reasons.append({"code": "time_unknown", "kind": "note", "supports": False,
                         "text": f"{why}, so times were not compared", "weight": 0.0, "pointer": None})
     else:
         seen_at, said_at = span_text(other["starts_at"], other["ends_at"]), span_text(stmt["starts_at"], stmt["ends_at"])
         if closeness >= 0.5:
-            kind, text = "support", f"Times agree: the {word} shows it at {seen_at}, the statement says {said_at}"
+            kind, text = "support", f"Times agree: the {word} shows it at {seen_at}, {voice} says {said_at}"
         elif closeness >= 0.1:
-            kind, text = "note", f"The times are about {round(gap)} minutes apart: the statement says {said_at}, the {word} shows {seen_at}"
+            kind, text = "note", f"The times are about {round(gap)} minutes apart: {voice} says {said_at}, the {word} shows {seen_at}"
         else:
-            kind, text = "conflict", f"The times are far apart: the statement says {said_at}, the {word} shows {seen_at}"
+            kind, text = "conflict", f"The times are far apart: {voice} says {said_at}, the {word} shows {seen_at}"
         reasons.append({"code": "time_closeness", "kind": kind, "supports": kind == "support", "text": text,
                         "weight": share["time"] * closeness, "pointer": _pointer(other)})
 

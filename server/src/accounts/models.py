@@ -22,6 +22,8 @@ class Role(models.Model):
 class UserStatus(models.TextChoices):
     ACTIVE = "active", "Active"
     DISABLED = "disabled", "Disabled"
+    PENDING = "pending", "Waiting for approval"  # asked for access, not yet approved: cannot sign in
+    REJECTED = "rejected", "Request rejected"  # may ask again
 
 
 class UserManager(BaseUserManager):
@@ -41,6 +43,8 @@ class User(AbstractBaseUser):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(max_length=254, unique=True)
     name = models.CharField(max_length=120)
+    organisation = models.CharField(max_length=150, blank=True)  # what the person wrote when registering
+    requested_role = models.CharField(max_length=60, blank=True)  # the role they asked for: a hint, the admin decides
     role = models.ForeignKey(
         Role, on_delete=models.PROTECT, null=True, blank=True, related_name="users"
     )
@@ -91,6 +95,8 @@ class LoginOutcome(models.TextChoices):
     UNKNOWN_EMAIL = "unknown_email", "Unknown email"
     LOCKED = "locked", "Account locked"
     DISABLED = "disabled", "Account disabled"
+    PENDING = "pending", "Waiting for approval"
+    REJECTED = "rejected", "Request rejected"
 
 
 class LoginAttempt(models.Model):
@@ -137,3 +143,19 @@ class PermissionOverride(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "permission"], name="permission_overrides_unique"),
         ]
+
+
+class PasswordReset(models.Model):
+    """A one-time code an admin allows so that a person can choose a new password. Only a scrambled copy of the
+    code is kept, so nobody can read it back. The admin sets no password and never learns the new one."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="resets")
+    code_hash = models.CharField(max_length=64)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "password_resets"

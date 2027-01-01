@@ -70,3 +70,5 @@ export const emptyCaseForm: CreateCaseForm = {
   incident_start: '',
   incident_end: '',
 }
+
+export type Member = { user_id: string; name: string; email: string; is_lead: boolean; role: string | null }

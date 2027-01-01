@@ -17,3 +17,9 @@ export function timeRange(start: string | null, end: string | null): string | nu
 
 // What people see in the list: rejected links are hidden unless asked for.
 export const isRejected = (link: Link) => link.decision === 'irrelevant'
+
+export const STRENGTH_STYLE: Record<Strength, string> = {
+  strong: 'bg-emerald-950 text-emerald-300 ring-emerald-400/30',
+  moderate: 'bg-amber-950 text-amber-300 ring-amber-400/30',
+  weak: 'bg-raised text-body ring-slate-400/30',
+}

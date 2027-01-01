@@ -59,3 +59,18 @@ def read_picture_text(image_path: str) -> str:
     from nexus_ml.inference.ocr import read_picture_text as read
 
     return read(image_path)
+
+
+def embed_people(crops: list) -> list[list[float]]:
+    """Numbers for each cut-out person (M3). Runs on the worker."""
+    _ml()
+    from nexus_ml.inference.siglip import embed_images
+
+    return embed_images(crops)
+
+
+def embed_sentence(text: str) -> list[float]:
+    _ml()
+    from nexus_ml.inference.siglip import embed_text
+
+    return embed_text(text)
