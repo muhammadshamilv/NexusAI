@@ -1,6 +1,20 @@
 export type EvidenceKind = 'statement' | 'image' | 'video'
 export type EvidenceStatus = 'queued' | 'processing' | 'ready' | 'failed'
 
+// What a statement says about when and where (read by fixed rules, not guessed).
+export type StatementTime = {
+  text: string
+  start: number
+  end: number
+  from: string
+  to: string
+  approximate: boolean
+  assumed_date: boolean
+  assumed_half_day: boolean
+}
+export type StatementPlace = { text: string; start: number; end: number }
+export type Facts = { times?: StatementTime[]; places?: StatementPlace[] }
+
 export type Evidence = {
   id: string
   kind: string
@@ -19,6 +33,7 @@ export type Evidence = {
   playable: boolean
   withdrawn: boolean
   created_at: string
+  facts: Facts
 }
 
 export type EvidenceDetail = Evidence & {

@@ -113,12 +113,12 @@ def test_withdrawn_evidence_is_not_read(lead, case_id):
     assert Observation.objects.count() == 0 and ProcessingRun.objects.count() == 0
 
 
-def test_retry_only_for_failed_evidence(lead, case_id, monkeypatch):
+def test_retry_only_for_finished_evidence(lead, case_id, monkeypatch):
     from processing.mutation import ProcessingMutationService
 
     item = add_statement(lead, case_id)
     url = f"/api/cases/{case_id}/evidence/{item['id']}/retry"
-    assert lead.post(url, {}, format="json").status_code == 409  # still queued, not failed
+    assert lead.post(url, {}, format="json").status_code == 409  # still queued, not finished
     monkeypatch.setattr(inference, "read_statement", lambda t: (_ for _ in ()).throw(RuntimeError("x")))
     ProcessingMutationService.process(item["id"])
     monkeypatch.setattr(inference, "read_statement", lambda t: fake_spans(TEXT))
@@ -290,3 +290,51 @@ def test_a_statement_photo_must_really_be_a_picture_and_a_pdf_is_refused(lead, c
     assert fake.status_code == 400
     pdf = add_scan(lead, case_id, name="fir.pdf", content=b"%PDF-1.4")
     assert pdf.status_code == 400
+
+
+def test_a_statement_with_one_time_stamps_its_observations_and_saves_the_time_and_place(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    text = "Near Station Road it was 4:26 PM on 28 December 2026. The man wore a blue hoodie."
+
+    def spans(t):
+        def span(words, tag):
+            start = t.index(words)
+            return {"tag": tag, "text": words, "start": start, "end": start + len(words), "confidence": 0.95}
+        return [span("Station Road", "PLACE"), span("blue", "COLOUR"), span("hoodie", "CLOTHING")]
+
+    monkeypatch.setattr(inference, "read_statement", spans)
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_statement(lead, case_id, text)
+    saved = Evidence.objects.get(id=item["id"])
+    assert saved.facts["places"][0]["text"] == "Station Road"
+    assert saved.facts["times"][0]["from"].startswith("2026-12-28T16:26")
+    (row,) = Observation.objects.filter(evidence_id=item["id"])
+    assert row.starts_at is not None and not row.time_is_approximate
+    detail = lead.get(f"/api/cases/{case_id}/evidence/{item['id']}").json()
+    assert detail["facts"]["times"][0]["text"] == "4:26 PM"
+
+
+def test_a_statement_with_two_times_leaves_the_observations_unstamped(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    text = "He came at 4:00 pm and left at 4:45 pm in a blue hoodie."
+    monkeypatch.setattr(inference, "read_statement", lambda t: [
+        {"tag": "COLOUR", "text": "blue", "start": t.index("blue"), "end": t.index("blue") + 4, "confidence": 0.9},
+        {"tag": "CLOTHING", "text": "hoodie", "start": t.index("hoodie"), "end": t.index("hoodie") + 6, "confidence": 0.9},
+    ])
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_statement(lead, case_id, text)
+    assert len(Evidence.objects.get(id=item["id"]).facts["times"]) == 2
+    assert Observation.objects.get(evidence_id=item["id"]).starts_at is None  # never guessed
+
+
+def test_finished_evidence_can_be_read_again_and_the_result_is_replaced(lead, case_id, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_statement(lead, case_id)
+    assert Evidence.objects.get(id=item["id"]).status == "ready"
+    with django_capture_on_commit_callbacks(execute=True):
+        assert lead.post(f"/api/cases/{case_id}/evidence/{item['id']}/retry", {}, format="json").status_code == 200
+    assert Evidence.objects.get(id=item["id"]).status == "ready"
+    assert Observation.objects.filter(evidence_id=item["id"]).count() == 2  # replaced, never doubled
+    assert ProcessingRun.objects.count() == 2  # both readings stay on record

@@ -1,7 +1,7 @@
 import { Maximize, Minimize } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEvidenceDetail } from '../config/hooks.ts'
-import type { Observation } from '../config/models.ts'
+import type { Facts, Observation } from '../config/models.ts'
 import { clock, describe, fileUrl, observedAt } from '../config/utils.ts'
 
 // A statement with the words the AI found highlighted. A negated one says "not".
@@ -29,6 +29,50 @@ function StatementView({ text, found }: { text: string; found: Observation[] }) 
   })
   pieces.push(text.slice(at))
   return <p className="whitespace-pre-wrap rounded-lg bg-page p-4 text-sm leading-7">{pieces}</p>
+}
+
+const WHEN = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
+
+// What the statement says about when and where, with a plain note wherever the computer had to assume.
+function StatementFacts({ facts }: { facts: Facts }) {
+  if (facts.times === undefined) {
+    return <p className="mt-3 text-sm text-muted">Read before time and place reading existed. Press Read again to read it.</p>
+  }
+  const times = facts.times
+  const places = facts.places ?? []
+  if (times.length === 0 && places.length === 0) {
+    return <p className="mt-3 text-sm text-muted">No time or place was found in this statement.</p>
+  }
+  return (
+    <dl className="mt-3 grid grid-cols-[5rem_1fr] gap-y-1 text-sm">
+      {times.length > 0 && (
+        <>
+          <dt className="text-muted">When</dt>
+          <dd className="text-body">
+            {times.map((t, i) => {
+              const whole = t.from === t.to ? WHEN.format(new Date(t.from)) : `${WHEN.format(new Date(t.from))} to ${WHEN.format(new Date(t.to))}`
+              const notes = [
+                t.approximate && 'about',
+                t.assumed_date && "date taken from the case's incident day",
+                t.assumed_half_day && 'AM or PM was not said, so the closest to the incident was used',
+              ].filter(Boolean)
+              return (
+                <span key={i} className="block">
+                  {whole} <span className="text-muted">(from &ldquo;{t.text}&rdquo;{notes.length ? `, ${notes.join('; ')}` : ''})</span>
+                </span>
+              )
+            })}
+          </dd>
+        </>
+      )}
+      {places.length > 0 && (
+        <>
+          <dt className="text-muted">Where</dt>
+          <dd className="text-body">{places.map((p) => p.text).join(' · ')}</dd>
+        </>
+      )}
+    </dl>
+  )
 }
 
 function Box({ box, name, dashed }: { box: number[]; name: string; dashed?: boolean }) {
@@ -169,6 +213,7 @@ export function EvidenceViewer({ caseId, evidenceId, observations }: { caseId: s
         </div>
       )}
       {item.kind === 'statement' && !item.has_file && <StatementView text={item.text} found={found} />}
+      {item.kind === 'statement' && item.status === 'ready' && <StatementFacts facts={item.facts ?? {}} />}
       {item.kind === 'image' && <PictureView src={fileUrl(caseId, evidenceId)} found={found} />}
       {item.kind === 'video' && (item.playable
         ? <VideoView src={fileUrl(caseId, evidenceId)} found={found} />

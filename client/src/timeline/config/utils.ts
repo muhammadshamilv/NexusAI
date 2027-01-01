@@ -13,7 +13,7 @@ export type Bar = {
 // One video, with everything seen in it.
 export type Lane = { evidence: Evidence; bars: Bar[] }
 // A picture with a time: one point, not a stretch.
-export type Moment = { evidence: Evidence; at: number }
+export type Moment = { evidence: Evidence; at: number; until?: number; note?: string }
 // Evidence that cannot be placed on the timeline, and the plain reason why.
 export type Left = { evidence: Evidence; reason: string }
 
@@ -23,6 +23,7 @@ export type Timeline = {
   left: Left[]
   from: number
   to: number
+  incidentInView: boolean // false when the incident is far from the evidence, so it is left off the axis
 }
 
 const VEHICLES = new Set(['car', 'motorcycle', 'bus', 'truck', 'bicycle'])
@@ -79,23 +80,41 @@ export function buildTimeline(
       if (item.recorded_at) moments.push({ evidence: item, at: new Date(item.recorded_at).getTime() })
       else left.push({ evidence: item, reason: 'No time was given for this picture.' })
     } else {
-      left.push({ evidence: item, reason: 'The computer does not read times from statements yet.' })
+      const times = item.facts?.times ?? []
+      if (times.length) {
+        for (const t of times) {
+          const at = new Date(t.from).getTime()
+          const until = new Date(t.to).getTime()
+          const note = [t.approximate && 'about', t.assumed_date && 'date assumed', t.assumed_half_day && 'AM/PM assumed']
+            .filter(Boolean).join(', ')
+          moments.push({ evidence: item, at, until: until > at ? until : undefined, note: `"${t.text}"${note ? ` (${note})` : ''}` })
+        }
+      } else if (item.facts?.times === undefined) {
+        left.push({ evidence: item, reason: 'Read before times were supported. Press Read again on the Evidence tab.' })
+      } else left.push({ evidence: item, reason: 'No time was found in this statement.' })
     }
   }
 
-  const times = [
-    new Date(incidentStart).getTime(),
-    ...(incidentEnd ? [new Date(incidentEnd).getTime()] : []),
+  const evidenceTimes = [
     ...lanes.flatMap((l) => l.bars.flatMap((b) => [b.start, b.end])),
-    ...moments.map((m) => m.at),
+    ...moments.flatMap((m) => (m.until ? [m.at, m.until] : [m.at])),
   ]
+  const incidentTimes = [new Date(incidentStart).getTime(), ...(incidentEnd ? [new Date(incidentEnd).getTime()] : [])]
+  // Zoom to where the evidence is. The incident joins the axis only when it is within two hours of it;
+  // otherwise every clip would shrink to a sliver.
+  const TWO_HOURS = 2 * 60 * 60 * 1000
+  const near =
+    evidenceTimes.length === 0 ||
+    (Math.min(...incidentTimes) >= Math.min(...evidenceTimes) - TWO_HOURS &&
+      Math.max(...incidentTimes) <= Math.max(...evidenceTimes) + TWO_HOURS)
+  const times = near ? [...evidenceTimes, ...incidentTimes] : evidenceTimes
   let from = Math.min(...times)
   let to = Math.max(...times)
   if (to - from < 60_000) to = from + 60_000
   const pad = (to - from) * 0.03
   from -= pad
   to += pad
-  return { lanes, moments, left, from, to }
+  return { lanes, moments, left, from, to, incidentInView: near }
 }
 
 // Where a moment sits on the axis, as a percentage from the left.
