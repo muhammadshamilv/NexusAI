@@ -20,3 +20,6 @@ mlruns/
 .DS_Store
 runs/
 ml/weights/
+
+# made by nexus.sh: process ids and logs
+.run/

@@ -1,10 +1,10 @@
-import { ArrowLeft, LockKeyhole, Unlock } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, LockKeyhole, Pencil, Unlock } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useMe } from '../../accounts/config/hooks.ts'
 import { can } from '../../accounts/config/utils.ts'
 import { ApiError } from '../../common/api.ts'
-import { useCase, useUpdateCase } from '../config/hooks.ts'
+import { useArchiveCase, useCase, useRestoreCase, useUpdateCase } from '../config/hooks.ts'
 import { categoryLabel, formatDateTime } from '../config/utils.ts'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
 import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
@@ -17,6 +17,9 @@ export function CasePage() {
   const me = useMe()
   const item = useCase(caseId)
   const update = useUpdateCase(caseId)
+  const archive = useArchiveCase(caseId)
+  const restore = useRestoreCase(caseId)
+  const [confirmArchive, setConfirmArchive] = useState(false)
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
 
   if (item.isPending) return <p className="text-muted">Loading case…</p>
@@ -34,7 +37,10 @@ export function CasePage() {
 
   const data = item.data
   const canManage = can(me.data?.permissions, 'case.manage')
+  const archived = data.archived
   const closed = data.status === 'closed'
+  const buttonClass =
+    'flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-medium text-body hover:bg-raised disabled:opacity-60'
 
   return (
     <div>
@@ -52,24 +58,70 @@ export function CasePage() {
           </div>
         </div>
         {canManage && (
-          <button
-            type="button"
-            disabled={update.isPending}
-            onClick={() => update.mutate({ status: closed ? 'open' : 'closed' })}
-            className="flex items-center gap-1.5 rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-medium text-body hover:bg-raised disabled:opacity-60"
-          >
-            {closed ? <Unlock className="size-4" aria-hidden /> : <LockKeyhole className="size-4" aria-hidden />}
-            {closed ? 'Reopen case' : 'Close case'}
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            {archived ? (
+              <button type="button" disabled={restore.isPending} onClick={() => restore.mutate()} className={buttonClass}>
+                <ArchiveRestore className="size-4" aria-hidden /> Restore case
+              </button>
+            ) : (
+              <>
+                {!closed && (
+                  <Link to={`/cases/${caseId}/edit`} className={buttonClass}>
+                    <Pencil className="size-4" aria-hidden /> Edit case
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ status: closed ? 'open' : 'closed' })}
+                  className={buttonClass}
+                >
+                  {closed ? <Unlock className="size-4" aria-hidden /> : <LockKeyhole className="size-4" aria-hidden />}
+                  {closed ? 'Reopen case' : 'Close case'}
+                </button>
+                <button type="button" onClick={() => setConfirmArchive(true)} className={buttonClass}>
+                  <Archive className="size-4" aria-hidden /> Archive
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
 
-      {update.error && (
+      {confirmArchive && !archived && (
+        <div className="mb-4 rounded-md border border-line-strong bg-raised px-4 py-3 text-sm text-body">
+          <p className="text-ink">Archive this case?</p>
+          <p className="mt-1">
+            It is hidden from the main list. Nothing is deleted, and you can restore it any time from the list of
+            archived cases.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              disabled={archive.isPending}
+              onClick={() => archive.mutate(undefined, { onSuccess: () => setConfirmArchive(false) })}
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
+            >
+              {archive.isPending ? 'Archiving…' : 'Yes, archive it'}
+            </button>
+            <button type="button" onClick={() => setConfirmArchive(false)} className="px-3 py-1.5 text-sm text-body hover:text-ink">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(update.error || archive.error || restore.error) && (
         <p role="alert" className="mb-4 rounded-md bg-red-950 px-3 py-2 text-sm text-red-200">
-          {update.error.message}
+          {(update.error ?? archive.error ?? restore.error)?.message}
         </p>
       )}
-      {closed && (
+      {archived && (
+        <p className="mb-4 rounded-md bg-raised px-3 py-2 text-sm text-body">
+          This case is archived. It is hidden from the main list and cannot be changed until it is restored.
+        </p>
+      )}
+      {closed && !archived && (
         <p className="mb-4 rounded-md bg-raised px-3 py-2 text-sm text-body">
           This case is closed. You can read it, but not change it until it is reopened.
         </p>
@@ -113,7 +165,7 @@ export function CasePage() {
       {tab === 'Evidence' && (
         <EvidenceTab
           caseId={caseId}
-          closed={closed}
+          closed={closed || archived}
           canUpload={can(me.data?.permissions, 'evidence.upload')}
           canWithdraw={can(me.data?.permissions, 'evidence.withdraw')}
         />

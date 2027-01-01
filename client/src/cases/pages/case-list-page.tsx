@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMe } from '../../accounts/config/hooks.ts'
 import { can } from '../../accounts/config/utils.ts'
@@ -8,13 +9,14 @@ import { StatusBadge } from './status-badge.tsx'
 
 export function CaseListPage() {
   const me = useMe()
-  const cases = useCases()
+  const [showArchived, setShowArchived] = useState(false)
+  const cases = useCases(showArchived)
   const navigate = useNavigate()
 
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Cases</h1>
+        <h1 className="text-2xl font-semibold">{showArchived ? 'Archived cases' : 'Cases'}</h1>
         {can(me.data?.permissions, 'case.create') && (
           <Link
             to="/cases/new"
@@ -26,6 +28,19 @@ export function CaseListPage() {
         )}
       </div>
 
+      <div className="mb-4 flex gap-1 text-sm">
+        {[false, true].map((archived) => (
+          <button
+            key={String(archived)}
+            type="button"
+            onClick={() => setShowArchived(archived)}
+            className={`rounded-md px-3 py-1.5 ${showArchived === archived ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}
+          >
+            {archived ? 'Archived' : 'Active'}
+          </button>
+        ))}
+      </div>
+
       {cases.isPending && <p className="text-muted">Loading cases…</p>}
       {cases.isError && (
         <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-200">
@@ -34,8 +49,9 @@ export function CaseListPage() {
       )}
       {cases.data && cases.data.length === 0 && (
         <div className="rounded-xl border border-dashed border-line-strong bg-panel p-10 text-center text-muted">
-          You are not a member of any case yet.
-          {can(me.data?.permissions, 'case.create') && ' Create one to start adding evidence.'}
+          {showArchived
+            ? 'No archived cases.'
+            : `You are not a member of any case yet.${can(me.data?.permissions, 'case.create') ? ' Create one to start adding evidence.' : ''}`}
         </div>
       )}
       {cases.data && cases.data.length > 0 && (

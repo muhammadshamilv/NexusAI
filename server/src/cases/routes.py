@@ -13,7 +13,7 @@ from .utils import to_case_detail, to_case_summary, to_member
 class CaseListRoute(APIView):
     @require_permission("case.view")
     def get(self, request: Request) -> Response:
-        cases = CaseQueryService.list_for(request.user.id)
+        cases = CaseQueryService.list_for(request.user.id, archived=request.query_params.get("archived") == "1")
         return Response([to_case_summary(case) for case in cases])
 
     @require_permission("case.create")
@@ -37,6 +37,20 @@ class CaseDetailRoute(APIView):
         data.is_valid(raise_exception=True)
         case = CaseMutationService.update(request.user.id, case_id, dict(data.validated_data))
         return Response(to_case_detail(case))
+
+
+class CaseArchiveRoute(APIView):
+    @require_permission("case.manage")
+    def post(self, request: Request, case_id) -> Response:
+        CaseQueryService.get_for_member(case_id, request.user.id)  # not a member -> not found
+        return Response(to_case_detail(CaseMutationService.archive(request.user.id, case_id)))
+
+
+class CaseRestoreRoute(APIView):
+    @require_permission("case.manage")
+    def post(self, request: Request, case_id) -> Response:
+        CaseQueryService.get_for_member(case_id, request.user.id)
+        return Response(to_case_detail(CaseMutationService.restore(request.user.id, case_id)))
 
 
 class CaseMemberListRoute(APIView):
