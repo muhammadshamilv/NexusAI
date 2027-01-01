@@ -15,7 +15,7 @@ from accounts.routes import (
     UserDetailRoute,
     UserListRoute,
 )
-from cases.routes import CaseDetailRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
+from cases.routes import CaseArchiveRoute, CaseDetailRoute, CaseRestoreRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
 from observations.routes import ObservationListRoute
 from processing.routes import EvidenceRetryRoute
 from evidence.routes import (
@@ -49,6 +49,8 @@ urlpatterns = [
     path("api/roles", RoleListRoute.as_view()),
     path("api/cases", CaseListRoute.as_view()),
     path("api/cases/<uuid:case_id>", CaseDetailRoute.as_view()),
+    path("api/cases/<uuid:case_id>/archive", CaseArchiveRoute.as_view()),
+    path("api/cases/<uuid:case_id>/restore", CaseRestoreRoute.as_view()),
     path("api/cases/<uuid:case_id>/members", CaseMemberListRoute.as_view()),
     path("api/cases/<uuid:case_id>/members/<uuid:user_id>", CaseMemberDetailRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence", EvidenceListRoute.as_view()),

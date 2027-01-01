@@ -9,9 +9,10 @@ NOT_FOUND_SENTENCE = "Case not found."
 
 class CaseQueryService:
     @staticmethod
-    def list_for(user_id) -> list[Case]:
+    def list_for(user_id, archived: bool = False) -> list[Case]:
         # Cases a person may not see are left out here, in the query.
-        return list(Case.objects.filter(members__user_id=user_id).order_by("-created_at"))
+        cases = Case.objects.filter(members__user_id=user_id, archived_at__isnull=not archived)
+        return list(cases.order_by("-created_at"))
 
     @staticmethod
     def get_for_member(case_id, user_id) -> Case:

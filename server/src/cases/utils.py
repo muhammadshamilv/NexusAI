@@ -13,7 +13,15 @@ class CaseClosed(APIException):
     default_code = "case_closed"
 
 
+class CaseArchived(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "This case is archived. Restore it before changing it."
+    default_code = "case_archived"
+
+
 def assert_case_open(case: Case) -> None:
+    if case.archived_at is not None:
+        raise CaseArchived()
     if case.status == CaseStatus.CLOSED:
         raise CaseClosed()
 
@@ -34,6 +42,7 @@ def to_case_summary(case: Case) -> dict:
         "category": case.category,
         "scene_name": case.scene_name,
         "status": case.status,
+        "archived": case.archived_at is not None,
         "incident_start": case.incident_start,
     }
 

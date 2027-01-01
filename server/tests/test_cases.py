@@ -101,3 +101,46 @@ def test_the_activity_log_cannot_be_changed(lead):
         entry.save()
     with pytest.raises(RuntimeError):
         entry.delete()
+
+
+def test_an_archived_case_leaves_the_main_list_but_is_never_deleted(lead):
+    case_id = create_case(lead).json()["id"]
+    assert len(lead.get("/api/cases").json()) == 1
+    archived = lead.post(f"/api/cases/{case_id}/archive")
+    assert archived.status_code == 200
+    assert lead.get("/api/cases").json() == []
+    shown = lead.get("/api/cases?archived=1").json()
+    assert len(shown) == 1 and shown[0]["archived"] is True
+    assert Case.objects.count() == 1  # hidden, not deleted
+    assert lead.get(f"/api/cases/{case_id}").status_code == 200  # still readable
+
+
+def test_an_archived_case_cannot_be_changed_until_restored(lead):
+    case_id = create_case(lead).json()["id"]
+    lead.post(f"/api/cases/{case_id}/archive")
+    refused = lead.patch(f"/api/cases/{case_id}", {"title": "New title"}, format="json")
+    assert refused.status_code == 409 and "archived" in refused.json()["detail"]
+    assert lead.post(f"/api/cases/{case_id}/restore").status_code == 200
+    assert len(lead.get("/api/cases").json()) == 1
+    assert lead.patch(f"/api/cases/{case_id}", {"title": "New title"}, format="json").json()["title"] == "New title"
+    actions = list(ActivityLog.objects.order_by("created_at").values_list("action", flat=True))
+    assert actions == ["case.created", "case.archived", "case.restored", "case.updated"]
+
+
+def test_only_a_member_who_can_manage_may_archive(roles, lead, other_lead):
+    from conftest import make_user, signed_in_client
+
+    case_id = create_case(lead).json()["id"]
+    assert other_lead.post(f"/api/cases/{case_id}/archive").status_code == 404  # not a member: not found
+    viewer_user = make_user("v3@example.com", "Viewer")
+    CaseMember.objects.create(case_id=case_id, user=viewer_user)
+    viewer = signed_in_client("v3@example.com")
+    assert viewer.post(f"/api/cases/{case_id}/archive").status_code == 403
+    assert Case.objects.get(id=case_id).archived_at is None
+
+
+def test_archiving_twice_changes_nothing_more(lead):
+    case_id = create_case(lead).json()["id"]
+    lead.post(f"/api/cases/{case_id}/archive")
+    assert lead.post(f"/api/cases/{case_id}/archive").status_code == 200
+    assert ActivityLog.objects.filter(action="case.archived").count() == 1

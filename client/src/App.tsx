@@ -5,6 +5,7 @@ import { SignInPage } from './accounts/pages/sign-in-page.tsx'
 import { CaseListPage } from './cases/pages/case-list-page.tsx'
 import { CasePage } from './cases/pages/case-page.tsx'
 import { CreateCasePage } from './cases/pages/create-case-page.tsx'
+import { EditCasePage } from './cases/pages/edit-case-page.tsx'
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
           <Route path="/cases" element={<CaseListPage />} />
           <Route path="/cases/new" element={<CreateCasePage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
+          <Route path="/cases/:caseId/edit" element={<EditCasePage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/cases" replace />} />

@@ -43,6 +43,8 @@ class Case(models.Model):
     status = models.CharField(
         max_length=10, choices=CaseStatus.choices, default=CaseStatus.OPEN
     )
+    # Set when the case is hidden from the main list. Nothing is ever deleted; restoring clears it.
+    archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

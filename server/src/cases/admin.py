@@ -6,7 +6,7 @@ from common.admin_tools import NoDeleteAdmin
 
 @admin.register(Case)
 class CaseAdmin(NoDeleteAdmin):
-    list_display = ("reference", "title", "category", "scene_name", "incident_start", "status")
+    list_display = ("reference", "title", "category", "scene_name", "incident_start", "status", "archived_at")
     list_filter = ("status", "category")
     search_fields = ("reference", "title", "scene_name")
     ordering = ("-created_at",)

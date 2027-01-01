@@ -11,6 +11,7 @@ export type CaseSummary = {
   category: string
   scene_name: string
   status: 'open' | 'closed'
+  archived: boolean
   incident_start: string
 }
 
@@ -59,3 +60,13 @@ export const createCaseSchema = z
   })
 
 export type CreateCaseForm = z.infer<typeof createCaseSchema>
+
+export const emptyCaseForm: CreateCaseForm = {
+  title: '',
+  category: '',
+  scene_name: '',
+  scene_latitude: '',
+  scene_longitude: '',
+  incident_start: '',
+  incident_end: '',
+}

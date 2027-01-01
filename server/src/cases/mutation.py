@@ -58,6 +58,32 @@ class CaseMutationService:
             )
         return case
 
+    @staticmethod
+    def archive(actor_id, case_id) -> Case:
+        """Hide a case from the main list. The case, its evidence and its history all stay."""
+        with transaction.atomic():
+            case = Case.objects.select_for_update().get(id=case_id)
+            if case.archived_at is None:
+                case.archived_at = timezone.now()
+                case.save(update_fields=["archived_at", "updated_at"])
+                ActivityMutationService.record(
+                    actor_id, "case.archived", CASE_ENTITY, case.id,
+                    f"Archived case {case.reference}", case_id=case.id,
+                )
+        return case
+
+    @staticmethod
+    def restore(actor_id, case_id) -> Case:
+        with transaction.atomic():
+            case = Case.objects.select_for_update().get(id=case_id)
+            if case.archived_at is not None:
+                case.archived_at = None
+                case.save(update_fields=["archived_at", "updated_at"])
+                ActivityMutationService.record(
+                    actor_id, "case.restored", CASE_ENTITY, case.id,
+                    f"Restored case {case.reference}", case_id=case.id,
+                )
+        return case
 
     @staticmethod
     def add_member(actor_id, case: Case, email: str, is_lead: bool) -> CaseMember:
