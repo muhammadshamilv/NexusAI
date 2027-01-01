@@ -65,3 +65,13 @@ export function observedAt(o: Observation): string | null {
   const start = f.format(new Date(o.starts_at))
   return o.ends_at && o.ends_at !== o.starts_at ? `${start} to ${f.format(new Date(o.ends_at))}` : start
 }
+
+// The box of a track at the moment the video is playing: the nearest saved one.
+export function boxAt(o: Observation, t: number): number[] | null {
+  const b = o.box
+  if (!b?.samples || b.video_start === undefined || b.video_end === undefined) return null
+  if (t < b.video_start - 0.3 || t > b.video_end + 0.3) return null
+  let best = b.samples[0]
+  for (const s of b.samples) if (Math.abs(s[0] - t) < Math.abs(best[0] - t)) best = s
+  return [best[1], best[2], best[3], best[4], b.width, b.height]
+}

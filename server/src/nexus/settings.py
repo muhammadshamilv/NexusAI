@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "evidence",
     "observations",
     "processing",
+    "correlation",
 ]
 
 MIDDLEWARE = [

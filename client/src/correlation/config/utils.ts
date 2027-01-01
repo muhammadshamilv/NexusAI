@@ -1,0 +1,19 @@
+import type { Link, Strength } from './models.ts'
+
+export const linkKeys = {
+  list: (caseId: string) => ['cases', caseId, 'links'] as const,
+}
+
+export const STRENGTH_WORD: Record<Strength, string> = { strong: 'Strong', moderate: 'Moderate', weak: 'Weak' }
+
+const zone = 'Asia/Kolkata'
+
+export function timeRange(start: string | null, end: string | null): string | null {
+  if (!start) return null
+  const f = new Intl.DateTimeFormat('en-IN', { timeZone: zone, timeStyle: 'medium' })
+  const a = f.format(new Date(start))
+  return end && end !== start ? `${a} to ${f.format(new Date(end))}` : a
+}
+
+// What people see in the list: rejected links are hidden unless asked for.
+export const isRejected = (link: Link) => link.decision === 'irrelevant'
