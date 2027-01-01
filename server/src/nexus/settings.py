@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "processing",
     "correlation",
     "colourcheck",
+    "peoplelabel",
 ]
 
 MIDDLEWARE = [

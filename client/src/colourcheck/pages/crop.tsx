@@ -8,7 +8,7 @@ const SHOW_WIDTH = 320
 
 // Draws one person, vehicle or bag, cut out of the video or picture, and outlines the part the
 // colour reader looked at. The picture never leaves this page: it is drawn on the screen only.
-export function Crop({ caseId, o, part }: { caseId: string; o: Observation; part: Part }) {
+export function Crop({ caseId, o, part }: { caseId: string; o: Observation; part?: Part }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const shot = bestShot(o)
@@ -32,6 +32,7 @@ export function Crop({ caseId, o, part }: { caseId: string; o: Observation; part
       c.width = Math.round(sw * scale)
       c.height = Math.round(sh * scale)
       ctx.drawImage(source, sx * factor, sy * factor, sw * factor, sh * factor, 0, 0, c.width, c.height)
+      if (!part) return // describing a whole person: no outline
       const [top, bottom, left, right] = regionFor(part, o.object_class)
       ctx.setLineDash([6, 4])
       ctx.lineWidth = 2
@@ -66,5 +67,5 @@ export function Crop({ caseId, o, part }: { caseId: string; o: Observation; part
 
   if (!shot) return <p className="text-sm text-muted">No picture of this one is available.</p>
   if (problem) return <p className="text-sm text-muted">{problem}</p>
-  return <canvas ref={canvas} className="max-w-full rounded-lg bg-black" aria-label="The person or thing whose colour is being checked" />
+  return <canvas ref={canvas} className="max-w-full rounded-lg bg-black" aria-label="The person or thing being checked" />
 }
