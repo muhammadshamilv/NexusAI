@@ -185,3 +185,35 @@ def test_the_accuracy_count_does_not_change_when_an_item_is_lost(lead, story):
     check(lead, story, "wrong", "blue")
     story["person"].delete()
     assert lead.get(f"/api/cases/{story['case_id']}/colour-checks/summary").json()["all"] == {"checked": 1, "right": 0, "wrong": 1}
+
+
+def test_export_writes_numbers_only_for_checked_pictures(lead, scene, tmp_path, settings):
+    import json
+
+    import cv2
+    import numpy as np
+    from django.core.management import call_command
+
+    from evidence.files import evidence_root
+
+    settings.EVIDENCE_ROOT = tmp_path / "data" / "evidence"
+    case, person = scene["case"], scene["person"]
+    ev = person.evidence
+    ev.kind, ev.file_path = "photo", "p/pic.png"
+    ev.save()
+    frame = np.full((400, 200, 3), 110, np.uint8)
+    frame[60:200, 50:150] = (200, 60, 30)  # a blue top
+    (evidence_root() / "p").mkdir(parents=True)
+    cv2.imwrite(str(evidence_root() / "p/pic.png"), frame)
+    person.box = {"x1": 40, "y1": 40, "x2": 160, "y2": 390, "width": 200, "height": 400}
+    person.save()
+    lead.post(url(scene), {"observation_id": str(person.id), "part": "upper_colour", "verdict": "right"}, format="json")
+    lead.post(url(scene), {"observation_id": str(person.id), "part": "lower_colour", "verdict": "unclear"}, format="json")
+    out = tmp_path / "f.json"
+    call_command("export_colour_features", out=str(out))
+    data = json.loads(out.read_text())
+    assert len(data["rows"]) == 1
+    row = data["rows"][0]
+    assert row["label"] == "blue" and len(row["shares"]) == 11
+    assert len(row["wb_mean"]["shares"]) == 11 and len(row["wb_median"]["shares"]) == 11
+    assert "pic.png" not in out.read_text() and str(person.id) not in out.read_text()

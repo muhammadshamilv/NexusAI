@@ -103,3 +103,21 @@ def test_a_picture_gets_colours(tmp_path):
     cv2.imwrite(str(tmp_path / "p.jpg"), frame)
     [answer] = c.read_picture_colours(str(tmp_path / "p.jpg"), [("person", [40, 80, 160, 340])])
     assert answer["upper_colour"]["value"] == "blue" and answer["lower_colour"]["value"] == "black"
+
+
+def test_light_grey_in_dim_video_is_called_white_but_dark_grey_stays_grey():
+    frame = np.full((120, 120, 3), 135, np.uint8)
+    counts, light = c.region_stats(frame, [0, 0, 120, 120], "vehicle")
+    assert c.decide(counts, light)["value"] == "white"
+    frame = np.full((120, 120, 3), 100, np.uint8)
+    counts, light = c.region_stats(frame, [0, 0, 120, 120], "vehicle")
+    assert c.decide(counts, light)["value"] == "grey"
+
+
+def test_white_balance_removes_a_blue_cast_but_leaves_a_plain_scene_alone():
+    tinted = np.full((100, 100, 3), (200, 150, 110), np.uint8)   # a grey scene seen through a blue tint
+    fixed = c.white_balance(tinted)
+    assert int(fixed[..., 0].mean()) - int(fixed[..., 2].mean()) < 6
+    plain = np.full((100, 100, 3), 120, np.uint8)
+    assert (c.white_balance(plain) == plain).all()
+    assert c.white_balance(tinted, "median").shape == tinted.shape
