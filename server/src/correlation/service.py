@@ -1,4 +1,5 @@
 from django.db import transaction
+from colourcheck.query import checked_colours, with_checks
 from evidence.models import EvidenceStatus
 from observations.models import Observation, ObservationSource
 
@@ -8,10 +9,11 @@ from .models import Link
 TEXT_SOURCE = ObservationSource.TEXT
 
 
-def _item(obs: Observation) -> dict:
+def _item(obs: Observation, checks: dict | None = None) -> dict:
     return {
         "id": str(obs.id), "evidence_id": str(obs.evidence_id), "evidence_title": obs.evidence.title,
-        "source": obs.source, "object_class": obs.object_class, "attributes": obs.attributes,
+        "source": obs.source, "object_class": obs.object_class,
+        "attributes": with_checks(obs.attributes, (checks or {}).get(str(obs.id))),
         "starts_at": obs.starts_at, "ends_at": obs.ends_at, "confidence": obs.confidence,
         "is_negated": obs.is_negated, "is_uncertain": obs.is_uncertain,
         "text_start": obs.text_start, "text_end": obs.text_end, "children": [],
@@ -48,7 +50,8 @@ class CorrelationService:
                 .filter(case_id=case_id, evidence__withdrawn_at__isnull=True, evidence__status=EvidenceStatus.READY)
             )
             by_id = {str(o.id): o for o in rows}
-            items = {str(o.id): _item(o) for o in rows}
+            checks = checked_colours(case_id)  # colours a person has checked count above the computer's reading
+            items = {str(o.id): _item(o, checks) for o in rows}
             for o in rows:  # attach bags to the person who carries them
                 if o.parent_id and str(o.parent_id) in items:
                     items[str(o.parent_id)]["children"].append(items[str(o.id)])

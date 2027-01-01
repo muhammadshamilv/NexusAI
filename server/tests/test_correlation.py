@@ -287,3 +287,34 @@ def test_reading_evidence_finds_links_on_its_own(lead, monkeypatch):
     ProcessingMutationService.process(picture["id"])
     [link] = lead.get(f"/api/cases/{case_id}/links").json()
     assert link["labels"]["a"]["text"] == "blue hoodie" and link["labels"]["b"]["kind"] == "image"
+
+
+def test_white_and_grey_are_a_close_match_not_a_clash():
+    result = compare(said(upper_colour="white"), seen(upper_colour="grey"))
+    assert result is not None and result["strength"] == "moderate"
+    [reason] = [r for r in result["reasons"] if r["code"] == "upper_match"]
+    assert reason["kind"] == "support" and "easy to confuse" in reason["text"]
+    assert result["values"]["upper_match"] == 0.5
+    assert abs(sum(r["weight"] for r in result["reasons"]) - result["score"]) < 1e-3  # weights still add up
+
+
+def test_black_and_grey_are_close_but_black_and_white_still_clash():
+    assert compare(said(lower_colour="black"), seen(lower_colour="grey")) is not None
+    assert compare(said(lower_colour="black"), seen(lower_colour="white")) is None  # a real difference, no match at all
+
+
+def test_a_close_match_is_never_strong_even_when_times_agree():
+    result = compare(said(upper_colour="white", start=at(22, 0), end=at(22, 30)),
+                     seen(upper_colour="grey", start=at(22, 10), end=at(22, 12)))
+    assert result["strength"] == "moderate"
+
+
+def test_a_close_colour_next_to_a_real_clash_is_still_weak():
+    result = compare(said(upper_colour="white", lower_colour="blue"), seen(upper_colour="grey", lower_colour="red"))
+    assert result["strength"] == "weak"
+    assert {r["kind"] for r in result["reasons"] if r["code"] in {"upper_match", "lower_match"}} == {"support", "conflict"}
+
+
+def test_an_exact_match_plus_a_close_one_is_moderate_not_strong():
+    result = compare(said(upper_colour="blue", lower_colour="black"), seen(upper_colour="blue", lower_colour="grey"))
+    assert result["strength"] == "moderate"

@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "observations",
     "processing",
     "correlation",
+    "colourcheck",
 ]
 
 MIDDLEWARE = [

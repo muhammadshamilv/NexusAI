@@ -8,6 +8,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from activity.mutation import ActivityMutationService
+from colourcheck.mutation import ColourCheckMutationService
 from correlation.service import CorrelationService
 from evidence.files import make_playable_copy, probe_video, relative_path, safe_absolute_path
 from evidence.models import Evidence, EvidenceKind, EvidenceStatus
@@ -69,6 +70,11 @@ class ProcessingMutationService:
             Evidence.objects.filter(id=item.id).update(
                 status=EvidenceStatus.READY, status_message=details.get("message", ""), **extra
             )
+            try:  # checks people made on the old reading find their items again
+                with transaction.atomic():
+                    ColourCheckMutationService.reattach(item.id)
+            except Exception:
+                logger.exception("Giving colour checks back failed for evidence %s", item.id)
             try:  # links are an extra: if looking for them fails, the reading itself is still saved
                 with transaction.atomic():
                     CorrelationService.refresh(item.case_id)  # new or changed evidence can make new links
