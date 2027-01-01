@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -7,6 +8,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from activity.mutation import ActivityMutationService
+from correlation.service import CorrelationService
 from evidence.files import make_playable_copy, probe_video, relative_path, safe_absolute_path
 from evidence.models import Evidence, EvidenceKind, EvidenceStatus
 from observations.mapper import spans_to_drafts
@@ -16,6 +18,8 @@ from observations.models import Observation, ObservationSource
 from . import inference
 from .models import ProcessingRun, RunOutcome
 from .utils import BAGS, NotFailed, NothingReadable, failure_sentence, person_carrying
+
+logger = logging.getLogger(__name__)
 
 TEXT_KINDS = {EvidenceKind.STATEMENT, EvidenceKind.REPORT, EvidenceKind.NOTE, EvidenceKind.VEHICLE_INFO}
 
@@ -65,6 +69,11 @@ class ProcessingMutationService:
             Evidence.objects.filter(id=item.id).update(
                 status=EvidenceStatus.READY, status_message=details.get("message", ""), **extra
             )
+            try:  # links are an extra: if looking for them fails, the reading itself is still saved
+                with transaction.atomic():
+                    CorrelationService.refresh(item.case_id)  # new or changed evidence can make new links
+            except Exception:
+                logger.exception("Looking for links failed for case %s", item.case_id)
             ActivityMutationService.record(
                 None, "evidence.processed", "evidence", item.id,
                 f"Read {item.kind.replace('_', ' ')} evidence: {len(drafts)} observations", case_id=item.case_id,

@@ -6,11 +6,12 @@ import { can } from '../../accounts/config/utils.ts'
 import { ApiError } from '../../common/api.ts'
 import { useArchiveCase, useCase, useRestoreCase, useUpdateCase } from '../config/hooks.ts'
 import { categoryLabel, formatDateTime } from '../config/utils.ts'
+import { LinksTab } from '../../correlation/pages/links-tab.tsx'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
 import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
 import { StatusBadge } from './status-badge.tsx'
 
-const TABS = ['Overview', 'Evidence', 'Timeline'] as const
+const TABS = ['Overview', 'Evidence', 'Links', 'Timeline'] as const
 
 export function CasePage() {
   const { caseId = '' } = useParams()
@@ -169,6 +170,9 @@ export function CasePage() {
           canUpload={can(me.data?.permissions, 'evidence.upload')}
           canWithdraw={can(me.data?.permissions, 'evidence.withdraw')}
         />
+      )}
+      {tab === 'Links' && (
+        <LinksTab caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} closed={closed || archived} />
       )}
       {tab === 'Timeline' && (
         <TimelineTab caseId={caseId} incidentStart={data.incident_start} incidentEnd={data.incident_end} />

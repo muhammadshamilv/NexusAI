@@ -2,7 +2,7 @@ import { Maximize, Minimize } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEvidenceDetail } from '../config/hooks.ts'
 import type { Facts, Observation } from '../config/models.ts'
-import { clock, describe, fileUrl, observedAt } from '../config/utils.ts'
+import { boxAt, clock, describe, fileUrl, observedAt } from '../config/utils.ts'
 
 // A statement with the words the AI found highlighted. A negated one says "not".
 function StatementView({ text, found }: { text: string; found: Observation[] }) {
@@ -75,14 +75,14 @@ function StatementFacts({ facts }: { facts: Facts }) {
   )
 }
 
-function Box({ box, name, dashed }: { box: number[]; name: string; dashed?: boolean }) {
+export function Box({ box, name, dashed }: { box: number[]; name: string; dashed?: boolean }) {
   const [x1, y1, x2, y2, w, h] = box
   return (
     <div
       className={`pointer-events-none absolute border-2 ${dashed ? 'border-dashed' : ''} border-emerald-400`}
       style={{ left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%` }}
     >
-      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-emerald-9500 px-1 text-xs text-white">{name}</span>
+      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-emerald-700 px-1 text-xs text-white">{name}</span>
     </div>
   )
 }
@@ -98,16 +98,6 @@ function PictureView({ src, found }: { src: string; found: Observation[] }) {
       )}
     </div>
   )
-}
-
-// The box of a track at the moment the video is playing: the nearest saved one.
-function boxAt(o: Observation, t: number): number[] | null {
-  const b = o.box
-  if (!b?.samples || b.video_start === undefined || b.video_end === undefined) return null
-  if (t < b.video_start - 0.3 || t > b.video_end + 0.3) return null
-  let best = b.samples[0]
-  for (const s of b.samples) if (Math.abs(s[0] - t) < Math.abs(best[0] - t)) best = s
-  return [best[1], best[2], best[3], best[4], b.width, b.height]
 }
 
 function VideoView({ src, found }: { src: string; found: Observation[] }) {
