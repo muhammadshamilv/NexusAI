@@ -1,9 +1,14 @@
+from django.conf import settings
 from django.db import transaction
 from colourcheck.query import checked_colours, with_checks
 from evidence.models import EvidenceStatus
 from observations.models import Observation, ObservationSource
+from registry.utils import is_intact
 
 from .finder import MODEL_VERSION, find_links
+from similarity.service import SimilarityService
+
+from . import ranker as ranker_module
 from .models import Link
 
 TEXT_SOURCE = ObservationSource.TEXT
@@ -58,7 +63,9 @@ class CorrelationService:
 
             statements = [i for i in items.values() if i["source"] == TEXT_SOURCE and not i["is_negated"]]
             others = [i for i in items.values() if i["source"] != TEXT_SOURCE]
-            suggestions = {(s["a"]["id"], s["b"]["id"]): s for s in find_links(statements, others)}
+            use_ranker = settings.LINK_RANKER_FILE and is_intact("ranker", settings.LINK_RANKER_FILE)  # a changed file is not trusted
+            ranker = ranker_module.load(settings.LINK_RANKER_FILE) if use_ranker else None
+            suggestions = {(s["a"]["id"], s["b"]["id"]): s for s in find_links(statements, others, ranker)}
 
             existing = {}
             for link in Link.objects.filter(case_id=case_id).prefetch_related("reviews"):
@@ -83,7 +90,7 @@ class CorrelationService:
                 a, b = by_id[key[0]], by_id[key[1]]
                 fields = {
                     "score": found["score"], "strength": found["strength"], "values": found["values"],
-                    "reasons": found["reasons"], "model_version": MODEL_VERSION, "needs_review": False,
+                    "reasons": found["reasons"], "model_version": ranker.version if ranker else MODEL_VERSION, "needs_review": False,
                     "labels": {
                         "a": {"title": a.evidence.title, "kind": "statement",
                               "text": (a.evidence.text or "")[a.text_start:a.text_end] if a.text_start is not None else ""},
@@ -102,4 +109,5 @@ class CorrelationService:
                     for name, value in fields.items():
                         setattr(link, name, value)
                     link.save()
+            SimilarityService.rebuild(case_id)  # the case's fingerprint follows its confirmed and strong links
             return len(suggestions)

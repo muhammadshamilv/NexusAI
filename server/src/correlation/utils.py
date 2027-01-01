@@ -17,6 +17,7 @@ def to_link(link: Link) -> dict:
         "evidence_b_id": str(link.evidence_b_id),
         "strength": link.strength,
         "score": round(link.score, 3),
+        "rank_score": link.values.get("m5_score", round(link.score, 3)),  # what the list is ordered by
         "reasons": link.reasons,
         "labels": link.labels,
         "model_version": link.model_version,

@@ -21,6 +21,11 @@ export function AppShell() {
                 Accounts
               </Link>
             )}
+            {can(me.data?.permissions, 'models.manage') && (
+              <Link to="/models" className="font-medium text-body hover:text-ink">
+                Models
+              </Link>
+            )}
             <span className="text-right leading-tight">
               <span className="block font-medium text-ink">{me.data?.name}</span>
               <span className="block text-muted">{me.data?.role}</span>

@@ -4,6 +4,7 @@ import { RequireSignIn } from './common/require-sign-in.tsx'
 import { RegisterPage } from './accounts/pages/register-page.tsx'
 import { ResetPasswordPage } from './accounts/pages/reset-password-page.tsx'
 import { UsersPage } from './accounts/pages/users-page.tsx'
+import { ModelVersionsPage } from './registry/pages/model-versions-page.tsx'
 import { SignInPage } from './accounts/pages/sign-in-page.tsx'
 import { CaseListPage } from './cases/pages/case-list-page.tsx'
 import { CasePage } from './cases/pages/case-page.tsx'
@@ -19,6 +20,7 @@ function App() {
       <Route element={<RequireSignIn />}>
         <Route element={<AppShell />}>
           <Route path="/users" element={<UsersPage />} />
+          <Route path="/models" element={<ModelVersionsPage />} />
           <Route path="/cases" element={<CaseListPage />} />
           <Route path="/cases/new" element={<CreateCasePage />} />
           <Route path="/cases/:caseId" element={<CasePage />} />
