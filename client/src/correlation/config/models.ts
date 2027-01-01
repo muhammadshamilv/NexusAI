@@ -18,6 +18,7 @@ export type Link = {
   evidence_b_id: string
   strength: Strength
   score: number
+  rank_score: number
   reasons: Reason[]
   labels: {
     a: { title: string; kind: string; text: string }

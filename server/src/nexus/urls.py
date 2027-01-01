@@ -23,6 +23,8 @@ from accounts.routes import (
 from cases.routes import CaseArchiveRoute, CaseDetailRoute, CaseRestoreRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
 from dashboard.routes import DashboardRoute, HomeDashboardRoute
 from graph.routes import GraphRoute
+from registry.routes import ActivateRoute, ModelVersionListRoute, RegisterRoute
+from similarity.routes import SimilarCasesRoute
 from search.routes import SearchFeedbackRoute, SearchRoute
 from peoplelabel.routes import PersonLabelNextRoute, PersonLabelRecordRoute, PersonLabelSummaryRoute
 from colourcheck.routes import ColourCheckNextRoute, ColourCheckRecordRoute, ColourCheckSummaryRoute
@@ -85,6 +87,10 @@ urlpatterns = [
     path("api/dashboard", HomeDashboardRoute.as_view()),
     path("api/cases/<uuid:case_id>/dashboard", DashboardRoute.as_view()),
     path("api/cases/<uuid:case_id>/graph", GraphRoute.as_view()),
+    path("api/model-versions", ModelVersionListRoute.as_view()),
+    path("api/model-versions/register", RegisterRoute.as_view()),
+    path("api/model-versions/<int:version_id>/activate", ActivateRoute.as_view()),
+    path("api/cases/<uuid:case_id>/similar", SimilarCasesRoute.as_view()),
     path("api/cases/<uuid:case_id>/search", SearchRoute.as_view()),
     path("api/cases/<uuid:case_id>/search/<uuid:search_id>/feedback", SearchFeedbackRoute.as_view()),
     path("api/cases/<uuid:case_id>/links", LinkListRoute.as_view()),

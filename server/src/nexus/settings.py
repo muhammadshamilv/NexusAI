@@ -31,6 +31,8 @@ INSTALLED_APPS = [
     "search",
     "dashboard",
     "graph",
+    "similarity",
+    "registry",
 ]
 
 MIDDLEWARE = [
@@ -125,4 +127,8 @@ VIDEO_SAMPLE_FPS = env.float("VIDEO_SAMPLE_FPS", default=10.0)
 VIDEO_CONF = env.float("VIDEO_CONF", default=0.4)  # lower finds more, and more mistakes
 VIDEO_BAG_CONF = env.float("VIDEO_BAG_CONF", default=0.2)  # bags are small, so they get a lower bar
 VIDEO_IMGSZ = env.int("VIDEO_IMGSZ", default=1280)  # bigger finds small things (bags at night), but is slower
+# The trained link ranker (M5). If the file is missing the hand-set baseline is used. Set to "" to force the baseline.
+LINK_RANKER_FILE = env("LINK_RANKER_FILE", default=str(ML_ROOT / "weights" / "m5_ranker.txt"))
+# The trained case-similarity weights (M6). If the file is missing the hand-set weights from the brief are used.
+SIMILARITY_WEIGHTS_FILE = env("SIMILARITY_WEIGHTS_FILE", default=str(ML_ROOT / "weights" / "m6_weights.json"))
 MODEL_VERSIONS = {"people_search": "m3 siglip2-base-patch16-224 (untrained)", "statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}

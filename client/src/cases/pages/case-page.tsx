@@ -12,6 +12,7 @@ import { DescribePeopleTab } from '../../peoplelabel/pages/describe-people-tab.t
 import { CheckColoursTab } from '../../colourcheck/pages/check-colours-tab.tsx'
 import { LinksTab, type LinkFilter } from '../../correlation/pages/links-tab.tsx'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
+import { SimilarCases } from '../../similarity/pages/similar-cases.tsx'
 import { GraphTab } from '../../graph/pages/graph-tab.tsx'
 import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
 import { StatusBadge } from './status-badge.tsx'
@@ -152,6 +153,7 @@ export function CasePage() {
       </div>
 
       {tab === 'Overview' && <Dashboard caseId={caseId} go={(t, filter) => { setLinkFilter(filter ?? 'all'); setTab(t) }} />}
+      {tab === 'Overview' && <SimilarCases caseId={caseId} />}
       {tab === 'Overview' && <TeamSection caseId={caseId} canManage={canManage} closed={closed || archived} myId={me.data?.id} />}
       {tab === 'Overview' && (
         <dl className="grid max-w-2xl grid-cols-[10rem_1fr] gap-y-3 rounded-xl border border-line bg-panel p-6 text-sm">

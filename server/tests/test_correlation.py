@@ -318,3 +318,83 @@ def test_a_close_colour_next_to_a_real_clash_is_still_weak():
 def test_an_exact_match_plus_a_close_one_is_moderate_not_strong():
     result = compare(said(upper_colour="blue", lower_colour="black"), seen(upper_colour="blue", lower_colour="grey"))
     assert result["strength"] == "moderate"
+
+
+# ---------------- the trained ranker (M5) ----------------
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from correlation import ranker as ranker_module  # noqa: E402
+
+DATA = Path(__file__).parent / "data"
+
+
+def tiny_ranker():
+    return ranker_module.Ranker((DATA / "tiny_ranker.txt").read_text(), "a" * 64)
+
+
+def test_the_ranker_reader_gives_the_same_numbers_as_the_real_lightgbm():
+    """tiny_ranker_expected.json was made by LightGBM itself. Empty values and zeros are included."""
+    expected = json.loads((DATA / "tiny_ranker_expected.json").read_text())
+    ranker = tiny_ranker()
+    for row, want in zip(expected["rows"], expected["expected"]):
+        got = ranker.score([float("nan") if v is None else v for v in row])
+        assert got == pytest.approx(want, abs=1e-9)
+
+
+def test_a_missing_or_wrong_file_means_the_baseline_is_used(tmp_path):
+    assert ranker_module.load(tmp_path / "nothing.txt") is None
+    bad = tmp_path / "bad.txt"
+    bad.write_text("this is not a model")
+    assert ranker_module.load(bad) is None
+    wrong = tmp_path / "wrong.txt"
+    wrong.write_text((DATA / "tiny_ranker.txt").read_text().replace("objective=lambdarank", "objective=binary"))
+    assert ranker_module.load(wrong) is None
+
+
+def test_the_links_tab_values_become_the_16_numbers_m5_expects():
+    result = compare(said(upper_colour="blue", start=at(22, 0), end=at(22, 30)), seen(upper_colour="blue", start=at(22, 10), end=at(22, 12)))
+    row = ranker_module.row_from_values(result["values"])
+    named = dict(zip(ranker_module.FEATURES, row))
+    assert len(row) == 16 and named["upper_match"] == 1 and named["time_closeness"] == 1 and named["class_match"] == 1
+    assert named["place_closeness"] != named["place_closeness"]  # NaN: not known, so left empty, not guessed
+
+
+def test_the_ranker_orders_inside_a_strength_and_never_changes_the_strength_or_reasons():
+    statement = [said(upper_colour="blue", oid="s")]
+    others = [seen(upper_colour="blue", oid=f"v{i}", confidence=0.5 + i / 10) for i in range(4)]
+
+    class Prefers:  # prefers the LOWEST detection confidence: the opposite of the baseline
+        def score_values(self, values):
+            return -values["detection_confidence"]
+
+    plain = find_links(statement, others)
+    trained = find_links(statement, others, Prefers())
+    assert [l["b"]["id"] for l in plain] == ["v3", "v2", "v1", "v0"]
+    assert [l["b"]["id"] for l in trained] == ["v0", "v1", "v2", "v3"]
+    assert {l["strength"] for l in plain} == {l["strength"] for l in trained}
+    assert [l["reasons"] for l in plain if l["b"]["id"] == "v1"] == [l["reasons"] for l in trained if l["b"]["id"] == "v1"]
+    assert all("m5_score" in l["values"] for l in trained) and all("m5_score" not in l["values"] for l in plain)
+
+
+def test_the_site_uses_the_trained_ranker_when_the_file_is_there_and_says_so(lead, story, settings):
+    settings.LINK_RANKER_FILE = str(DATA / "tiny_ranker.txt")
+    CorrelationService.refresh(story["case_id"])
+    [link] = lead.get(f"/api/cases/{story['case_id']}/links").json()
+    assert link["model_version"].startswith("m5-lightgbm ") and "m5_score" not in link  # the number is shown as rank_score
+    assert link["strength"] in {"strong", "moderate", "weak"} and link["reasons"][0]["text"].startswith("Top colour")
+    settings.LINK_RANKER_FILE = ""
+    CorrelationService.refresh(story["case_id"])
+    [link] = lead.get(f"/api/cases/{story['case_id']}/links").json()
+    assert link["model_version"] == "baseline-1"
+
+
+def test_the_ranker_never_puts_a_look_alike_colour_above_an_exact_one():
+    statement = [said(cls="car", colour="white", oid="s")]
+    others = [seen(cls="car", colour="grey", oid="grey", confidence=0.9), seen(cls="car", colour="white", oid="white", confidence=0.6)]
+
+    class LikesGrey:  # a ranker that wrongly prefers the grey car
+        def score_values(self, values):
+            return values["detection_confidence"]
+
+    assert [l["b"]["id"] for l in find_links(statement, others, LikesGrey())] == ["white", "grey"]

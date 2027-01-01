@@ -5,6 +5,8 @@ from activity.mutation import ActivityMutationService
 from cases.models import Case
 from cases.utils import CASE_ENTITY, assert_case_open
 
+from similarity.service import SimilarityService
+
 from .models import LinkReview
 from .query import LinkQueryService
 from .service import CorrelationService
@@ -26,6 +28,7 @@ class CorrelationMutationService:
             if link.needs_review:
                 link.needs_review = False  # a person has looked again
                 link.save(update_fields=["needs_review", "updated_at"])
+            SimilarityService.rebuild(case_id)  # a decision can change what the fingerprint is built from
             # The log says that a decision was made, never what the statement or video contained.
             ActivityMutationService.record(
                 actor_id, "link.reviewed", CASE_ENTITY, case.id,

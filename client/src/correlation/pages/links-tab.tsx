@@ -110,7 +110,8 @@ const RANK: Record<Strength, number> = { strong: 0, moderate: 1, weak: 2 }
 
 type Group = { key: string; title: string; text: string; links: Link[] }
 
-// One group per statement item. The best link of each group comes first.
+// One group per statement item. Inside a group the trained ranker orders the links (its scores only mean something
+// between candidates of the same statement). The groups themselves are ordered by the hand-set score, which can be compared across statements.
 function groupLinks(links: Link[]): Group[] {
   const groups = new Map<string, Group>()
   for (const link of links) {
@@ -120,7 +121,7 @@ function groupLinks(links: Link[]): Group[] {
     groups.set(key, group)
   }
   const list = [...groups.values()]
-  for (const g of list) g.links.sort((x, y) => RANK[x.strength] - RANK[y.strength] || y.score - x.score)
+  for (const g of list) g.links.sort((x, y) => RANK[x.strength] - RANK[y.strength] || (y.rank_score ?? y.score) - (x.rank_score ?? x.score))
   return list.sort((x, y) => RANK[x.links[0].strength] - RANK[y.links[0].strength] || y.links[0].score - x.links[0].score)
 }
 

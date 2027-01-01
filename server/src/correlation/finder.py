@@ -208,8 +208,20 @@ def _strength(agreeing: float, has_clash: bool, closeness, uncertain: bool, any_
     return level
 
 
-def find_links(statement_items: list[dict], other_items: list[dict]) -> list[dict]:
-    """All suggested links. statement_items and other_items are plain dicts (see tests)."""
+def _matched(values: dict) -> float:
+    """How much of what was said matches: 1 for an exact colour, 0.5 for a look-alike colour, 0 for a difference."""
+    return sum(v for k, v in values.items() if k.endswith("_match") and k != "class_match" and v is not None)
+
+
+STRENGTH_ORDER = {"strong": 0, "moderate": 1, "weak": 2}
+
+
+def find_links(statement_items: list[dict], other_items: list[dict], ranker=None) -> list[dict]:
+    """All suggested links. statement_items and other_items are plain dicts (see tests).
+
+    With a trained ranker (correlation/ranker.py) each link also gets `values["m5_score"]`, and the best
+    PER_GROUP links are chosen and ordered by it inside each strength and among equally good matches (Strong first, then Moderate,
+    then Weak; an exact colour before a look-alike one). The strength itself and the reasons always come from the rules above, never from the ranker."""
     found = []
     for stmt in statement_items:
         best: dict = {}
@@ -217,9 +229,17 @@ def find_links(statement_items: list[dict], other_items: list[dict]) -> list[dic
             result = compare(stmt, other)
             if result is None:
                 continue
+            if ranker is not None:
+                result["values"]["m5_score"] = round(ranker.score_values(result["values"]), 4)
             best.setdefault(other["evidence_id"], []).append((result, other))
         for group in best.values():
-            group.sort(key=lambda pair: (pair[0]["score"], pair[1]["confidence"]), reverse=True)
+            if ranker is None:
+                group.sort(key=lambda pair: (pair[0]["score"], pair[1]["confidence"]), reverse=True)
+            else:
+                # Strength first, then how many descriptions really match (an exact colour beats a look-alike one), and only
+                # then the trained ranker. So M5 decides between candidates that match equally well, never against the rules.
+                group.sort(key=lambda pair: (-STRENGTH_ORDER[pair[0]["strength"]], _matched(pair[0]["values"]),
+                                             pair[0]["values"]["m5_score"], pair[1]["confidence"]), reverse=True)
             for result, other in group[:PER_GROUP]:
                 found.append({"a": stmt, "b": other, **result})
     return found

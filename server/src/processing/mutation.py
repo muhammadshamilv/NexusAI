@@ -15,6 +15,7 @@ from evidence.models import Evidence, EvidenceKind, EvidenceStatus
 from observations.mapper import spans_to_drafts
 from observations.when import read_facts
 from observations.models import Observation, ObservationSource
+from registry.query import RegistryQueryService
 
 from . import inference
 from .models import ProcessingRun, RunOutcome
@@ -36,7 +37,7 @@ class ProcessingMutationService:
             item.status = EvidenceStatus.PROCESSING
             item.status_message = ""
             item.save(update_fields=["status", "status_message"])
-            run = ProcessingRun.objects.create(evidence=item, model_versions=dict(settings.MODEL_VERSIONS))
+            run = ProcessingRun.objects.create(evidence=item, model_versions={**settings.MODEL_VERSIONS, **RegistryQueryService.run_versions()})
 
         try:
             drafts, details = ProcessingMutationService._read(item)  # the slow part, outside any transaction
