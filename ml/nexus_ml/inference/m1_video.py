@@ -47,9 +47,17 @@ def read_video(
             index += 1
     finally:
         capture.release()
+    tracks = build_tracks(frames, width, height, min_seconds)
+    try:  # colours are an extra: if reading them fails, the tracks are still kept
+        from nexus_ml.inference.colours import add_colours
+
+        colour_report = add_colours(video_path, tracks, source_fps)
+    except Exception as error:
+        colour_report = {"monochrome": False, "frames_used": 0, "error": f"{type(error).__name__}: {error}"[:200]}
     return {
         "width": width,
         "height": height,
         "frames_read": len(frames),
-        "tracks": build_tracks(frames, width, height, min_seconds),
+        "tracks": tracks,
+        "colour_report": colour_report,
     }

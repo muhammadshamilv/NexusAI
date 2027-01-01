@@ -27,12 +27,19 @@ def detect_picture(image_path: str) -> dict:
     from nexus_ml.inference.m1 import detect_picture as detect
 
     result = detect(image_path, str(settings.M1_WEIGHTS))
+    try:  # colours are an extra: if reading them fails, the boxes are still kept
+        from nexus_ml.inference.colours import read_picture_colours
+
+        colours = read_picture_colours(image_path, [(d.object_class, list(d.box)) for d in result.detections])
+    except Exception:
+        colours = [{} for _ in result.detections]
     return {
         "width": result.width,
         "height": result.height,
         "detections": [
-            {"object_class": d.object_class, "confidence": d.confidence, "box": list(d.box), "on_person": d.on_person}
-            for d in result.detections
+            {"object_class": d.object_class, "confidence": d.confidence, "box": list(d.box), "on_person": d.on_person,
+             "colours": colours[i]}
+            for i, d in enumerate(result.detections)
         ],
     }
 
