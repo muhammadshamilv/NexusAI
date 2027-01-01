@@ -41,9 +41,15 @@ function words(text: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
+const known = (value: string | undefined) => (value && value !== 'unknown' && value !== 'mixed' ? value : null)
+
 export function barLabel(o: Observation): string {
   const direction = o.attributes.direction?.value
-  return direction ? `${words(o.object_class)} · ${direction}` : words(o.object_class)
+  const colour =
+    o.object_class === 'person'
+      ? known(o.attributes.upper_colour?.value) && `${known(o.attributes.upper_colour?.value)} top`
+      : known(o.attributes.colour?.value)
+  return [words(o.object_class), colour, direction].filter(Boolean).join(' · ')
 }
 
 export function buildTimeline(

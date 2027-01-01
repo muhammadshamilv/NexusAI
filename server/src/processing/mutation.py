@@ -95,12 +95,15 @@ class ProcessingMutationService:
             make_playable_copy(source, safe_absolute_path(relative), probe_video(source).codec)
             result = inference.read_video(str(source))  # the slow part: frames, detection, tracking
             tracks = result["tracks"]
-            message = "" if item.recorded_at else (
-                "This video has no recording time, so it can be searched but is left out of the timeline."
-            )
+            report = result.get("colour_report", {})
+            notes = []
+            if not item.recorded_at:
+                notes.append("This video has no recording time, so it can be searched but is left out of the timeline.")
+            if report.get("monochrome"):
+                notes.append("This video is black and white, so colours are unknown.")
             return tracks, {
-                "playable_path": relative, "message": message,
-                "frames_read": result["frames_read"], "tracks": len(tracks),
+                "playable_path": relative, "message": " ".join(notes),
+                "frames_read": result["frames_read"], "tracks": len(tracks), "colour_report": report,
             }
         raise ValueError(f"No reader for {item.kind} yet.")
 
@@ -133,7 +136,8 @@ class ProcessingMutationService:
             x1, y1, x2, y2 = d["box"]
             observation = Observation(
                 case_id=item.case_id, evidence=item, run=run, source=ObservationSource.IMAGE,
-                object_class=d["object_class"], attributes={}, confidence=min(1.0, max(0.0, d["confidence"])),
+                object_class=d["object_class"], attributes=d.get("colours", {}),
+                confidence=min(1.0, max(0.0, d["confidence"])),
                 box={"x1": x1, "y1": y1, "x2": x2, "y2": y2, "width": drafts["width"], "height": drafts["height"]},
                 starts_at=item.recorded_at, ends_at=item.recorded_at, camera_id=item.camera_id,
             )
@@ -162,7 +166,7 @@ class ProcessingMutationService:
 
         rows = {}
         for t in tracks:
-            attributes = {"direction": {"value": t["direction"], "confidence": 1.0}}
+            attributes = {"direction": {"value": t["direction"], "confidence": 1.0}, **t.get("colours", {})}
             rows[t["track_id"]] = Observation(
                 case_id=item.case_id, evidence=item, run=run, source=ObservationSource.VIDEO,
                 object_class=t["object_class"], attributes=attributes,

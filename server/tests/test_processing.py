@@ -88,6 +88,28 @@ def test_a_picture_gives_boxes_and_attaches_the_bag_to_the_person(lead, case_id)
     assert rows["person"].box["width"] == 640 and rows["person"].source == "image"
 
 
+def test_colours_read_from_a_picture_are_saved_on_the_observation(lead, case_id, monkeypatch):
+    from processing.mutation import ProcessingMutationService
+
+    blue = {"upper_colour": {"value": "blue", "confidence": 0.8}, "lower_colour": {"value": "black", "confidence": 0.7}}
+    monkeypatch.setattr(
+        inference, "detect_picture",
+        lambda path: {"width": 640, "height": 480, "detections": [
+            {"object_class": "person", "confidence": 0.9, "box": [100, 50, 220, 400], "on_person": False, "colours": blue},
+            {"object_class": "car", "confidence": 0.8, "box": [300, 200, 600, 400], "on_person": False},
+        ]},
+    )
+    response = lead.post(
+        f"/api/cases/{case_id}/evidence",
+        {"kind": "image", "title": "Gate", "file": SimpleUploadedFile("a.png", PNG)},
+        format="multipart",
+    )
+    ProcessingMutationService.process(response.json()["id"])
+    person = Observation.objects.get(object_class="person")
+    assert person.attributes["upper_colour"]["value"] == "blue" and person.attributes["lower_colour"]["value"] == "black"
+    assert Observation.objects.get(object_class="car").attributes == {}  # no colour answer: nothing invented
+
+
 def test_a_failure_gives_a_plain_sentence_and_saves_nothing_half_done(lead, case_id, monkeypatch):
     from processing.mutation import ProcessingMutationService
 
@@ -217,6 +239,24 @@ def test_a_video_gives_one_observation_per_track_with_real_times(
     assert person.starts_at == start + timedelta(seconds=30.5) and person.ends_at == start + timedelta(seconds=34)
     assert bag.parent_id == person.id and person.source == "video"
     assert Observation.objects.filter(evidence_id=item["id"]).count() == 2
+
+
+@needs_ffmpeg
+def test_video_colours_are_saved_and_a_black_and_white_video_says_so(
+    lead, case_id, monkeypatch, django_capture_on_commit_callbacks
+):
+    track = a_track(1, "person", 0.5, 4.0)
+    track["colours"] = {"upper_colour": {"value": "blue", "confidence": 0.8}, "lower_colour": {"value": "black", "confidence": 0.6}}
+    monkeypatch.setattr(
+        inference, "read_video",
+        lambda p: {"width": 160, "height": 120, "frames_read": 20, "tracks": [track],
+                   "colour_report": {"monochrome": True, "frames_used": 5}},
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        item = add_video(lead, case_id, recorded_at="2026-01-02T22:10:00+05:30")
+    person = Observation.objects.get(evidence_id=item["id"])
+    assert person.attributes["upper_colour"]["value"] == "blue" and person.attributes["direction"]["value"]
+    assert "black and white" in Evidence.objects.get(id=item["id"]).status_message
 
 
 @needs_ffmpeg

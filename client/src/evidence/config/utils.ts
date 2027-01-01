@@ -51,7 +51,10 @@ function words(text: string): string {
 
 // "Person: upper type hoodie, upper colour blue"
 export function describe(o: Observation): string {
-  const parts = Object.entries(o.attributes).map(([name, a]) => `${name.replaceAll('_', ' ')} ${a.value}`)
+  // A colour the camera could not read ("unknown") is left out of pictures and videos, so night clips stay readable.
+  const parts = Object.entries(o.attributes)
+    .filter(([name, a]) => o.source === 'text' || !(name.endsWith('colour') && a.value === 'unknown'))
+    .map(([name, a]) => `${name.replaceAll('_', ' ')} ${a.value}`)
   const label = words(o.object_class)
   return parts.length ? `${label}: ${parts.join(', ')}` : label
 }

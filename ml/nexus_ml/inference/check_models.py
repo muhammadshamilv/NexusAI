@@ -34,9 +34,13 @@ if a.image:
 
     result = detect_picture(os.path.expanduser(a.image), os.path.expanduser(a.m1))
     print(f"\nM1 looked at the picture ({result.width}x{result.height}):")
-    for d in result.detections:
+    from nexus_ml.inference.colours import read_picture_colours
+
+    found = read_picture_colours(os.path.expanduser(a.image), [(d.object_class, list(d.box)) for d in result.detections])
+    for d, colours in zip(result.detections, found):
         note = "  <- bag found on a person" if d.on_person else ""
-        print(f"  {d.object_class:10s} confidence {d.confidence}  box {[int(v) for v in d.box]}{note}")
+        shown = ", ".join(f"{k.replace('_', ' ')} {v['value']} ({v['confidence']})" for k, v in colours.items())
+        print(f"  {d.object_class:10s} confidence {d.confidence}  box {[int(v) for v in d.box]}{note}  {shown}")
 
 if a.video:
     from nexus_ml.inference.m1_video import read_video
@@ -45,4 +49,6 @@ if a.video:
     print(f"\nM1 followed things in the video ({result['width']}x{result['height']}, {result['frames_read']} frames read):")
     for t in result["tracks"]:
         holder = f"  (carried by track {t['holder']})" if t["holder"] is not None else ""
-        print(f"  track {t['track_id']:>3}  {t['object_class']:10s} {t['start']:6.1f}s to {t['end']:6.1f}s  {t['direction']}{holder}")
+        shown = ", ".join(f"{k.replace('_', ' ')} {v['value']} ({v['confidence']})" for k, v in t.get("colours", {}).items())
+        print(f"  track {t['track_id']:>3}  {t['object_class']:10s} {t['start']:6.1f}s to {t['end']:6.1f}s  {t['direction']}{holder}  {shown}")
+    print("Colour check:", result.get("colour_report"))
