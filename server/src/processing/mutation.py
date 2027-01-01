@@ -3,12 +3,14 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from activity.mutation import ActivityMutationService
 from evidence.files import make_playable_copy, probe_video, relative_path, safe_absolute_path
 from evidence.models import Evidence, EvidenceKind, EvidenceStatus
 from observations.mapper import spans_to_drafts
+from observations.when import read_facts
 from observations.models import Observation, ObservationSource
 
 from . import inference
@@ -45,18 +47,21 @@ class ProcessingMutationService:
             return
 
         read_text = details.pop("read_text", None)  # only for a photo of a paper statement
+        facts = details.get("facts", {})
         with transaction.atomic():
             Evidence.objects.select_for_update().get(id=item.id)
             if read_text is not None:
                 Evidence.objects.filter(id=item.id).update(text=read_text)  # the original picture is never changed
             Observation.objects.filter(evidence_id=item.id).delete()  # the same result however many runs
-            ProcessingMutationService._save(item, run, drafts)
+            ProcessingMutationService._save(item, run, drafts, facts)
             run.outcome = RunOutcome.SUCCEEDED
             run.finished_at = timezone.now()
             run.observation_count = len(drafts)
             run.details = details
             run.save(update_fields=["outcome", "finished_at", "observation_count", "details"])
             extra = {"playable_path": details["playable_path"]} if item.kind == EvidenceKind.VIDEO else {}
+            if item.kind in TEXT_KINDS:
+                extra["facts"] = facts  # what the statement says about time and place
             Evidence.objects.filter(id=item.id).update(
                 status=EvidenceStatus.READY, status_message=details.get("message", ""), **extra
             )
@@ -79,7 +84,8 @@ class ProcessingMutationService:
                 }
             spans = inference.read_statement(text)
             drafts, unmapped = spans_to_drafts(text, spans)
-            return drafts, {"spans_found": len(spans), "not_tracked": unmapped, **extra}
+            facts = read_facts(text, spans, item.case.incident_start)
+            return drafts, {"spans_found": len(spans), "not_tracked": unmapped, "facts": facts, **extra}
         if item.kind == EvidenceKind.IMAGE:
             result = inference.detect_picture(str(safe_absolute_path(item.file_path)))
             return result, {"detections": len(result["detections"]), "image_size": [result["width"], result["height"]]}
@@ -99,17 +105,24 @@ class ProcessingMutationService:
         raise ValueError(f"No reader for {item.kind} yet.")
 
     @staticmethod
-    def _save(item: Evidence, run: ProcessingRun, drafts) -> None:
+    def _save(item: Evidence, run: ProcessingRun, drafts, facts=None) -> None:
         if item.kind == EvidenceKind.VIDEO:
             ProcessingMutationService._save_video(item, run, drafts)
             return
         if item.kind in TEXT_KINDS:
+            # With exactly one time in the statement, everything it describes happened then. With several,
+            # we cannot tell which belongs to which, so nothing is stamped (it is never guessed).
+            times = (facts or {}).get("times", [])
+            one = times[0] if len(times) == 1 else None
             Observation.objects.bulk_create(
                 Observation(
                     case_id=item.case_id, evidence=item, run=run, source=ObservationSource.TEXT,
                     object_class=d.object_class, attributes=d.attributes, confidence=d.confidence,
                     text_start=d.text_start, text_end=d.text_end, is_negated=d.is_negated,
                     is_uncertain=d.is_uncertain,
+                    starts_at=parse_datetime(one["from"]) if one else None,
+                    ends_at=parse_datetime(one["to"]) if one else None,
+                    time_is_approximate=bool(one and (one["approximate"] or one["assumed_date"] or one["assumed_half_day"])),
                 )
                 for d in drafts
             )
@@ -170,14 +183,14 @@ class ProcessingMutationService:
             item = Evidence.objects.select_for_update().get(id=evidence_id, case_id=case.id)
             if item.withdrawn_at is not None:
                 raise ValidationError({"detail": "This evidence is withdrawn."})
-            if item.status != EvidenceStatus.FAILED:
-                raise NotFailed()
+            if item.status not in (EvidenceStatus.FAILED, EvidenceStatus.READY):
+                raise NotFailed()  # only finished evidence can be read again
             item.status = EvidenceStatus.QUEUED
             item.status_message = ""
             item.save(update_fields=["status", "status_message"])
             ActivityMutationService.record(
                 actor_id, "evidence.retried", "evidence", item.id,
-                f"Tried reading evidence again in case {case.reference}", case_id=case.id,
+                f"Read evidence again in case {case.reference}", case_id=case.id,
             )
             queue_processing(item.id)
         return item

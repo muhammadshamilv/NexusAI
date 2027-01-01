@@ -63,6 +63,8 @@ class Evidence(models.Model):
     recorded_at = models.DateTimeField(null=True, blank=True)
     text = models.TextField(blank=True)
     witness_label = models.CharField(max_length=60, blank=True)  # "Witness 1", never a real name
+    # What a statement says about time and place: {"times": [...], "places": [...]}. Filled when it is read.
+    facts = models.JSONField(default=dict, blank=True)
     # For video only. The original is never changed; the browser plays the separate copy.
     duration_seconds = models.FloatField(null=True, blank=True)
     video_width = models.PositiveIntegerField(null=True, blank=True)

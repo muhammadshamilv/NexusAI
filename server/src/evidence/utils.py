@@ -45,6 +45,7 @@ def to_evidence_summary(item: Evidence) -> dict:
         "playable": bool(item.playable_path),
         "withdrawn": item.withdrawn_at is not None,
         "created_at": item.created_at,
+        "facts": item.facts,
     }
 
 

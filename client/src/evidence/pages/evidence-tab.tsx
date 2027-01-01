@@ -44,9 +44,9 @@ function Row({ item, caseId, canUpload, canWithdraw, closed, open, onOpen }: {
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE[item.status]}`}>{STATUS_LABEL[item.status]}</span>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 pl-8 empty:hidden">
-        {item.status === 'failed' && canUpload && !closed && (
+        {(item.status === 'failed' || item.status === 'ready') && canUpload && !closed && (
           <button type="button" onClick={() => retry.mutate(item.id)} disabled={retry.isPending} className="flex items-center gap-1 rounded-md border border-line-strong px-2 py-1 text-xs font-medium hover:bg-raised">
-            <RotateCw className="size-3.5" aria-hidden /> Try again
+            <RotateCw className="size-3.5" aria-hidden /> {item.status === 'failed' ? 'Try again' : 'Read again'}
           </button>
         )}
         {canWithdraw && !closed && reason === null && (
