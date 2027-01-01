@@ -10,6 +10,10 @@ The rules, in one place:
  4. A link needs at least one matching description. Time alone never makes a link.
  5. A colour that is "unknown" or "mixed" is left out of the comparison. It is not a mismatch.
  6. A mismatch is shown, never hidden, and it caps the link at Weak.
+ 6b. White and grey, and black and grey, are easy to confuse on camera (sunlight, shadow). They are a
+     "close" match: it counts as half a match, says so in its reason, and keeps the link at Moderate
+     at most. It is not a mismatch. (Measured by hand on real clips: "said grey, really white" was
+     the most common colour mistake.)
  7. Strength is a word, never a percentage.
 """
 import math
@@ -31,6 +35,17 @@ PERSON_PARTS = [
 ]
 
 
+# Pairs the colour reader often mixes up. The computer has one "grey" for light and dark grey alike.
+LOOK_ALIKES = {frozenset({"white", "grey"}), frozenset({"black", "grey"})}
+
+
+def match_kind(said, seen) -> str | None:
+    """"exact", "close" (easily confused on camera) or None (a real difference)."""
+    if said == seen:
+        return "exact"
+    return "close" if frozenset({said, seen}) in LOOK_ALIKES else None
+
+
 def known(value) -> bool:
     return value not in UNKNOWN
 
@@ -38,6 +53,11 @@ def known(value) -> bool:
 def value_of(attributes: dict, name: str):
     found = attributes.get(name)
     return found.get("value") if isinstance(found, dict) else None
+
+
+def _checked(attributes: dict, name: str) -> bool:
+    found = attributes.get(name)
+    return bool(isinstance(found, dict) and found.get("checked"))
 
 
 def clock(moment: datetime) -> str:
@@ -78,20 +98,26 @@ def _compare_attributes(stmt: dict, other: dict) -> list[dict]:
         for name, code, label in PERSON_PARTS:
             said, seen = value_of(sa, name), value_of(oa, name)
             if known(said) and known(seen):
-                rows.append({"code": code, "label": label, "said": said, "seen": seen, "agrees": said == seen})
+                kind = match_kind(said, seen)
+                rows.append({"code": code, "label": label, "said": said, "seen": seen,
+                             "agrees": kind is not None, "close": kind == "close", "checked": _checked(oa, name)})
         said = value_of(sa, "carried_colour")  # "a black bag": compare with bags seen carried by this person
         seen_bags = [value_of(c["attributes"], "colour") for c in other.get("children", []) if c["object_class"] in BAGS]
         seen_bags = [c for c in seen_bags if known(c)]
         if known(said) and seen_bags:
-            match = said in seen_bags
-            rows.append({"code": "carried_match", "label": "Bag colour", "said": said,
-                         "seen": said if match else seen_bags[0], "agrees": match})
+            kinds = [match_kind(said, c) for c in seen_bags]
+            best = "exact" if "exact" in kinds else ("close" if "close" in kinds else None)
+            seen = said if best == "exact" else (seen_bags[kinds.index("close")] if best == "close" else seen_bags[0])
+            rows.append({"code": "carried_match", "label": "Bag colour", "said": said, "seen": seen,
+                         "agrees": best is not None, "close": best == "close"})
     else:
         said, seen = value_of(sa, "colour"), value_of(oa, "colour")
         if known(said) and known(seen):
             code = "carried_match" if stmt["object_class"] in BAGS else "vehicle_colour_match"
             label = f"{stmt['object_class'].capitalize()} colour"
-            rows.append({"code": code, "label": label, "said": said, "seen": seen, "agrees": said == seen})
+            kind = match_kind(said, seen)
+            rows.append({"code": code, "label": label, "said": said, "seen": seen,
+                         "agrees": kind is not None, "close": kind == "close", "checked": _checked(oa, "colour")})
     return rows
 
 
@@ -104,11 +130,14 @@ def compare(stmt: dict, other: dict) -> dict | None:
     clash = [r for r in rows if not r["agrees"]]
     if not agree:  # rule 4: needs at least one matching description
         return None
+    weight_of = lambda r: 0.5 if r.get("close") else 1.0  # a close match is half a match
+    agreeing = sum(weight_of(r) for r in agree)
+    any_close = any(r.get("close") for r in agree)
 
     closeness, gap = time_closeness(stmt["starts_at"], stmt["ends_at"], other["starts_at"], other["ends_at"])
     quality = min(1.0, max(0.0, other["confidence"]))
 
-    parts = {"attributes": len(agree) / len(rows), "quality": quality}
+    parts = {"attributes": agreeing / len(rows), "quality": quality}
     if closeness is not None:
         parts["time"] = closeness
     total = sum(WEIGHTS[p] for p in parts)
@@ -118,11 +147,16 @@ def compare(stmt: dict, other: dict) -> dict | None:
     word = _kind_word(other)
     reasons = []
     for row in rows:
-        weight = share["attributes"] / len(rows) if row["agrees"] else 0.0
-        if row["agrees"]:
+        weight = share["attributes"] / len(rows) * weight_of(row) if row["agrees"] else 0.0
+        if row.get("close"):
+            text = (f"{row['label']} is close: the statement says {row['said']}, the {word} shows {row['seen']}. "
+                    "These two are easy to confuse on camera, so this counts as half a match")
+        elif row["agrees"]:
             text = f"{row['label']}: the statement says {row['said']}, and the {word} shows {row['seen']}"
         else:
             text = f"{row['label']} differs: the statement says {row['said']}, the {word} shows {row['seen']}"
+        if row.get("checked"):
+            text += f" (a person checked this {word} colour)"
         reasons.append({"code": row["code"], "kind": "support" if row["agrees"] else "conflict",
                         "supports": row["agrees"], "text": text, "weight": weight, "pointer": _pointer(other)})
 
@@ -151,25 +185,25 @@ def compare(stmt: dict, other: dict) -> dict | None:
                         "pointer": {"type": "span", "observation_id": stmt["id"],
                                     "text_start": stmt["text_start"], "text_end": stmt["text_end"]}})
 
-    strength = _strength(len(agree), bool(clash), closeness, stmt["is_uncertain"])
+    strength = _strength(agreeing, bool(clash), closeness, stmt["is_uncertain"], any_close)
     values = {
         "class_match": 1, "attributes_compared": len(rows),
-        **{r["code"]: 1 if r["agrees"] else 0 for r in rows},
+        **{r["code"]: (weight_of(r) if r["agrees"] else 0) for r in rows},
         "time_closeness": None if closeness is None else round(closeness, 4),
         "detection_confidence": round(quality, 4), "witness_uncertain": int(stmt["is_uncertain"]),
     }
     return {"score": round(score, 4), "strength": strength, "values": values, "reasons": reasons}
 
 
-def _strength(agreeing: int, has_clash: bool, closeness, uncertain: bool) -> str:
+def _strength(agreeing: float, has_clash: bool, closeness, uncertain: bool, any_close: bool = False) -> str:
     if has_clash:
         return "weak"
     if closeness is not None and closeness < 0.1:
         return "weak"  # it matches, but the times are far apart
     times_agree = closeness is not None and closeness >= 0.5
     level = "strong" if (times_agree or agreeing >= 2) else "moderate"
-    if uncertain and level == "strong":
-        level = "moderate"  # a witness who was not sure never gives a Strong link
+    if (uncertain or any_close) and level == "strong":
+        level = "moderate"  # a witness who was not sure, or a look-alike colour, never gives a Strong link
     return level
 
 

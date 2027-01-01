@@ -16,6 +16,7 @@ from accounts.routes import (
     UserListRoute,
 )
 from cases.routes import CaseArchiveRoute, CaseDetailRoute, CaseRestoreRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
+from colourcheck.routes import ColourCheckNextRoute, ColourCheckRecordRoute, ColourCheckSummaryRoute
 from correlation.routes import LinkListRoute, LinkRefreshRoute, LinkReviewRoute
 from observations.routes import ObservationListRoute
 from processing.routes import EvidenceRetryRoute
@@ -61,6 +62,9 @@ urlpatterns = [
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/retry", EvidenceRetryRoute.as_view()),
     path("api/cases/<uuid:case_id>/cameras", CameraListRoute.as_view()),
     path("api/cases/<uuid:case_id>/observations", ObservationListRoute.as_view()),
+    path("api/cases/<uuid:case_id>/colour-checks/next", ColourCheckNextRoute.as_view()),
+    path("api/cases/<uuid:case_id>/colour-checks/summary", ColourCheckSummaryRoute.as_view()),
+    path("api/cases/<uuid:case_id>/colour-checks", ColourCheckRecordRoute.as_view()),
     path("api/cases/<uuid:case_id>/links", LinkListRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/refresh", LinkRefreshRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/<uuid:link_id>/review", LinkReviewRoute.as_view()),
