@@ -36,25 +36,11 @@ def test_every_admin_page_opens_for_staff(staff, page):
     assert staff.get(f"/admin/{page}/").status_code == 200
 
 
-def test_staff_can_add_a_person_and_the_password_is_saved_only_as_a_hash(staff):
-    role = Role.objects.get(name="Investigator")
-    response = staff.post(
-        "/admin/accounts/user/add/",
-        {"email": "New.Person@Example.com", "name": "New Person", "role": str(role.id),
-         "status": "active", "new_password": "starter-password-1"},
-    )
-    assert response.status_code == 302, response.content[:2000]
-    user = User.objects.get(email="new.person@example.com")  # saved in lower case
-    assert user.password.startswith("argon2$") and "starter-password-1" not in user.password
-    assert user.check_password("starter-password-1")
-
-
-def test_a_new_person_needs_a_password_and_a_short_one_is_refused(staff):
-    role = Role.objects.get(name="Investigator")
-    body = {"email": "x@example.com", "name": "X", "role": str(role.id), "status": "active"}
-    assert staff.post("/admin/accounts/user/add/", body).status_code == 200
-    assert staff.post("/admin/accounts/user/add/", {**body, "new_password": "short"}).status_code == 200
-    assert not User.objects.filter(email="x@example.com").exists()
+def test_the_admin_page_cannot_add_a_person_or_set_a_password(staff):
+    assert staff.get("/admin/accounts/user/add/").status_code == 403
+    target = make_user("target@example.com", "Viewer")
+    page = staff.get(f"/admin/accounts/user/{target.id}/change/").content.decode()
+    assert 'name="new_password"' not in page and 'type="password"' not in page  # no box to type one
 
 
 def test_editing_a_person_without_a_new_password_keeps_the_old_one(staff):
@@ -62,7 +48,7 @@ def test_editing_a_person_without_a_new_password_keeps_the_old_one(staff):
     before = target.password
     response = staff.post(
         f"/admin/accounts/user/{target.id}/change/",
-        {"email": "target@example.com", "name": "Renamed", "role": str(target.role_id), "status": "active"},
+        {"email": "target@example.com", "name": "Renamed", "organisation": "", "role": str(target.role_id), "status": "active"},
     )
     assert response.status_code == 302
     target.refresh_from_db()

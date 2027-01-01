@@ -9,13 +9,21 @@ from accounts.routes import (
     ChangePasswordRoute,
     CsrfRoute,
     MeRoute,
+    RequestAccessRoute,
+    ResetPasswordRoute,
     RoleListRoute,
     SignInRoute,
     SignOutRoute,
+    UserApproveRoute,
     UserDetailRoute,
     UserListRoute,
+    UserRejectRoute,
+    UserResetCodeRoute,
 )
 from cases.routes import CaseArchiveRoute, CaseDetailRoute, CaseRestoreRoute, CaseListRoute, CaseMemberDetailRoute, CaseMemberListRoute
+from dashboard.routes import DashboardRoute, HomeDashboardRoute
+from graph.routes import GraphRoute
+from search.routes import SearchFeedbackRoute, SearchRoute
 from peoplelabel.routes import PersonLabelNextRoute, PersonLabelRecordRoute, PersonLabelSummaryRoute
 from colourcheck.routes import ColourCheckNextRoute, ColourCheckRecordRoute, ColourCheckSummaryRoute
 from correlation.routes import LinkListRoute, LinkRefreshRoute, LinkReviewRoute
@@ -44,11 +52,16 @@ urlpatterns = [
     path("api/health", health),
     path("api/auth/csrf", CsrfRoute.as_view()),
     path("api/auth/sign-in", SignInRoute.as_view()),
+    path("api/auth/request-access", RequestAccessRoute.as_view()),
+    path("api/auth/reset-password", ResetPasswordRoute.as_view()),
     path("api/auth/sign-out", SignOutRoute.as_view()),
     path("api/auth/me", MeRoute.as_view()),
     path("api/auth/change-password", ChangePasswordRoute.as_view()),
     path("api/users", UserListRoute.as_view()),
     path("api/users/<uuid:user_id>", UserDetailRoute.as_view()),
+    path("api/users/<uuid:user_id>/approve", UserApproveRoute.as_view()),
+    path("api/users/<uuid:user_id>/reject", UserRejectRoute.as_view()),
+    path("api/users/<uuid:user_id>/reset-code", UserResetCodeRoute.as_view()),
     path("api/roles", RoleListRoute.as_view()),
     path("api/cases", CaseListRoute.as_view()),
     path("api/cases/<uuid:case_id>", CaseDetailRoute.as_view()),
@@ -69,6 +82,11 @@ urlpatterns = [
     path("api/cases/<uuid:case_id>/people-labels/next", PersonLabelNextRoute.as_view()),
     path("api/cases/<uuid:case_id>/people-labels/summary", PersonLabelSummaryRoute.as_view()),
     path("api/cases/<uuid:case_id>/people-labels", PersonLabelRecordRoute.as_view()),
+    path("api/dashboard", HomeDashboardRoute.as_view()),
+    path("api/cases/<uuid:case_id>/dashboard", DashboardRoute.as_view()),
+    path("api/cases/<uuid:case_id>/graph", GraphRoute.as_view()),
+    path("api/cases/<uuid:case_id>/search", SearchRoute.as_view()),
+    path("api/cases/<uuid:case_id>/search/<uuid:search_id>/feedback", SearchFeedbackRoute.as_view()),
     path("api/cases/<uuid:case_id>/links", LinkListRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/refresh", LinkRefreshRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/<uuid:link_id>/review", LinkReviewRoute.as_view()),

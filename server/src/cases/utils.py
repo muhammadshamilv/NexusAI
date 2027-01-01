@@ -70,4 +70,5 @@ def to_member(member) -> dict:
         "name": member.user.name,
         "email": member.user.email,
         "is_lead": member.is_lead,
+        "role": member.user.role.name if member.user.role else None,
     }

@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { useMe, useSignIn } from '../config/hooks.ts'
+import { can } from '../config/utils.ts'
 import { signInSchema, type SignInInput } from '../config/models.ts'
 
 export function SignInPage() {
@@ -14,7 +15,8 @@ export function SignInPage() {
     formState: { errors },
   } = useForm<SignInInput>({ resolver: zodResolver(signInSchema) })
 
-  if (me.data) return <Navigate to="/cases" replace />
+  const home = (user: { permissions: string[] }) => (can(user.permissions, 'case.view') ? '/cases' : '/users')
+  if (me.data) return <Navigate to={home(me.data)} replace />
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
@@ -30,7 +32,7 @@ export function SignInPage() {
           noValidate
           className="space-y-4"
           onSubmit={handleSubmit((values) =>
-            signIn.mutate(values, { onSuccess: () => navigate('/cases') }),
+            signIn.mutate(values, { onSuccess: (user) => navigate(home(user)) }),
           )}
         >
           <div>
@@ -73,7 +75,16 @@ export function SignInPage() {
           >
             {signIn.isPending ? 'Signing in…' : 'Sign in'}
           </button>
+          <Link to="/reset-password" className="block text-center text-sm text-muted hover:text-ink">
+            Forgot your password?
+          </Link>
         </form>
+        <p className="mt-6 border-t border-line pt-4 text-center text-sm text-muted">
+          New here?{' '}
+          <Link to="/register" className="font-medium text-brand-400 hover:underline">
+            Register
+          </Link>
+        </p>
       </div>
     </div>
   )

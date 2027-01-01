@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMe } from '../../accounts/config/hooks.ts'
 import { can } from '../../accounts/config/utils.ts'
+import { useHomeDashboard } from '../../dashboard/config/hooks.ts'
+import { HomeSummary } from '../../dashboard/pages/home-summary.tsx'
 import { useCases } from '../config/hooks.ts'
 import { categoryLabel, formatDateTime } from '../config/utils.ts'
 import { StatusBadge } from './status-badge.tsx'
@@ -12,6 +14,8 @@ export function CaseListPage() {
   const [showArchived, setShowArchived] = useState(false)
   const cases = useCases(showArchived)
   const navigate = useNavigate()
+  const home = useHomeDashboard(!showArchived)
+  const numbers = new Map(home.data?.by_case.map((r) => [r.id, r]))
 
   return (
     <div>
@@ -41,6 +45,8 @@ export function CaseListPage() {
         ))}
       </div>
 
+      {!showArchived && <HomeSummary />}
+
       {cases.isPending && <p className="text-muted">Loading cases…</p>}
       {cases.isError && (
         <p role="alert" className="rounded-md bg-red-950 px-3 py-2 text-sm text-red-200">
@@ -64,6 +70,8 @@ export function CaseListPage() {
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Scene</th>
                 <th className="px-4 py-3">Incident</th>
+                <th className="px-4 py-3">Evidence</th>
+                <th className="px-4 py-3">Waiting</th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
@@ -81,6 +89,11 @@ export function CaseListPage() {
                   <td className="px-4 py-3">{categoryLabel(item.category)}</td>
                   <td className="px-4 py-3 text-body">{item.scene_name}</td>
                   <td className="px-4 py-3 text-body">{formatDateTime(item.incident_start)}</td>
+                  <td className="px-4 py-3 text-body">{numbers.get(item.id)?.evidence ?? ''}</td>
+                  <td className="px-4 py-3 text-body">
+                    {numbers.get(item.id)?.waiting ?? ''}
+                    {(numbers.get(item.id)?.failed ?? 0) > 0 && <span className="ml-2 text-red-300">{numbers.get(item.id)?.failed} failed</span>}
+                  </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={item.status} />
                   </td>

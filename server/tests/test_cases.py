@@ -144,3 +144,22 @@ def test_archiving_twice_changes_nothing_more(lead):
     lead.post(f"/api/cases/{case_id}/archive")
     assert lead.post(f"/api/cases/{case_id}/archive").status_code == 200
     assert ActivityLog.objects.filter(action="case.archived").count() == 1
+
+
+# ---- sharing a case with a team ----
+
+def test_a_lead_adds_a_teammate_who_then_sees_the_case_and_the_list_shows_roles(lead, viewer):
+    case_id = lead.post("/api/cases", CASE_BODY, format="json").json()["id"]
+    assert viewer.get(f"/api/cases/{case_id}").status_code == 404  # not a member yet
+    added = lead.post(f"/api/cases/{case_id}/members", {"email": "viewer@example.com", "is_lead": False}, format="json")
+    assert added.status_code == 201 and added.json()["role"] == "Viewer"
+    assert viewer.get(f"/api/cases/{case_id}").status_code == 200  # now the same case is on their screen
+    roles = {m["email"]: m["role"] for m in lead.get(f"/api/cases/{case_id}/members").json()}
+    assert roles == {"lead@example.com": "Lead Investigator", "viewer@example.com": "Viewer"}
+
+
+def test_a_viewer_can_see_the_team_but_not_change_it(lead, viewer):
+    case_id = lead.post("/api/cases", CASE_BODY, format="json").json()["id"]
+    lead.post(f"/api/cases/{case_id}/members", {"email": "viewer@example.com", "is_lead": False}, format="json")
+    assert viewer.get(f"/api/cases/{case_id}/members").status_code == 200
+    assert viewer.post(f"/api/cases/{case_id}/members", {"email": "lead@example.com", "is_lead": False}, format="json").status_code == 403

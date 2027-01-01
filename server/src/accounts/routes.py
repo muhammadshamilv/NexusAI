@@ -6,14 +6,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import LoginOutcome
-from .mutation import AuthMutationService, UserMutationService
+from .mutation import AccessMutationService, AuthMutationService, UserMutationService
 from .query import AccountQueryService
-from .schemas import ChangePasswordInput, CreateUserInput, SignInInput, UpdateUserInput
-from .utils import require_permission, to_current_user, to_user_row
+from .schemas import ApproveInput, ChangePasswordInput, RequestAccessInput, ResetPasswordInput, SignInInput, UpdateUserInput
+from .utils import REQUEST_RECEIVED_SENTENCE, require_permission, to_current_user, to_user_row
 
 OUTCOME_STATUS = {
     LoginOutcome.LOCKED: 423,
     LoginOutcome.DISABLED: 403,
+    LoginOutcome.PENDING: 403,
+    LoginOutcome.REJECTED: 403,
 }
 
 
@@ -75,13 +77,6 @@ class UserListRoute(APIView):
     def get(self, request: Request) -> Response:
         return Response([to_user_row(u) for u in AccountQueryService.list_users()])
 
-    @require_permission("users.manage")
-    def post(self, request: Request) -> Response:
-        data = CreateUserInput(data=request.data)
-        data.is_valid(raise_exception=True)
-        user = UserMutationService.create(request.user.id, dict(data.validated_data))
-        return Response(to_user_row(user), status=201)
-
 
 class UserDetailRoute(APIView):
     @require_permission("users.manage")
@@ -90,6 +85,50 @@ class UserDetailRoute(APIView):
         data.is_valid(raise_exception=True)
         user = UserMutationService.update(request.user.id, user_id, dict(data.validated_data))
         return Response(to_user_row(user))
+
+
+class UserApproveRoute(APIView):
+    @require_permission("users.manage")
+    def post(self, request: Request, user_id) -> Response:
+        data = ApproveInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        return Response(to_user_row(AccessMutationService.approve(request.user.id, user_id, data.validated_data["role_id"])))
+
+
+class UserRejectRoute(APIView):
+    @require_permission("users.manage")
+    def post(self, request: Request, user_id) -> Response:
+        return Response(to_user_row(AccessMutationService.reject(request.user.id, user_id)))
+
+
+class UserResetCodeRoute(APIView):
+    @require_permission("users.manage")
+    def post(self, request: Request, user_id) -> Response:
+        return Response({"code": AccessMutationService.allow_reset(request.user.id, user_id), "minutes": 30})
+
+
+class RequestAccessRoute(APIView):
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request) -> Response:
+        SessionAuthentication().enforce_csrf(request)
+        data = RequestAccessInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        AccessMutationService.request(dict(data.validated_data))
+        return Response({"detail": REQUEST_RECEIVED_SENTENCE}, status=202)  # the same answer whoever asks
+
+
+class ResetPasswordRoute(APIView):
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request) -> Response:
+        SessionAuthentication().enforce_csrf(request)
+        data = ResetPasswordInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        AccessMutationService.reset_password(**data.validated_data)
+        return Response(status=204)
 
 
 class RoleListRoute(APIView):

@@ -15,6 +15,10 @@ LOCK_MINUTES = 15
 
 WRONG_SENTENCE = "The email or password is wrong."
 DISABLED_SENTENCE = "This account is disabled. Ask an administrator."
+PENDING_SENTENCE = "Your registration is waiting for an administrator to approve it. You can sign in once it is approved."
+REJECTED_SENTENCE = "Your registration was not approved. You can register again."
+BAD_CODE_SENTENCE = "That code is wrong or has expired. Ask an administrator for a new one."
+REQUEST_RECEIVED_SENTENCE = "Your registration was submitted. An administrator will review it. You can sign in once it is approved."
 NO_PERMISSION_SENTENCE = "You do not have permission to do this."
 LOCKED_NOW_SENTENCE = "Too many wrong passwords. This account is locked for 15 minutes."
 
@@ -50,6 +54,8 @@ def to_user_row(user: User) -> dict:
         "id": str(user.id),
         "email": user.email,
         "name": user.name,
+        "organisation": user.organisation,
+        "requested_role": user.requested_role,
         "role_id": str(user.role_id) if user.role_id else None,
         "role": user.role.name if user.role else None,
         "status": user.status,

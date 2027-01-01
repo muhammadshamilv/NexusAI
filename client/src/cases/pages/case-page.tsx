@@ -6,14 +6,17 @@ import { can } from '../../accounts/config/utils.ts'
 import { ApiError } from '../../common/api.ts'
 import { useArchiveCase, useCase, useRestoreCase, useUpdateCase } from '../config/hooks.ts'
 import { categoryLabel, formatDateTime } from '../config/utils.ts'
+import { TeamSection } from './team-section.tsx'
+import { Dashboard } from '../../dashboard/pages/overview-tab.tsx'
 import { DescribePeopleTab } from '../../peoplelabel/pages/describe-people-tab.tsx'
 import { CheckColoursTab } from '../../colourcheck/pages/check-colours-tab.tsx'
-import { LinksTab } from '../../correlation/pages/links-tab.tsx'
+import { LinksTab, type LinkFilter } from '../../correlation/pages/links-tab.tsx'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
+import { GraphTab } from '../../graph/pages/graph-tab.tsx'
 import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
 import { StatusBadge } from './status-badge.tsx'
 
-const TABS = ['Overview', 'Evidence', 'Links', 'Timeline', 'Check colours', 'Describe people'] as const
+const TABS = ['Overview', 'Evidence', 'Links', 'Graph', 'Timeline', 'Check colours', 'Describe people'] as const
 
 export function CasePage() {
   const { caseId = '' } = useParams()
@@ -24,6 +27,7 @@ export function CasePage() {
   const restore = useRestoreCase(caseId)
   const [confirmArchive, setConfirmArchive] = useState(false)
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+  const [linkFilter, setLinkFilter] = useState<LinkFilter>('all')
 
   if (item.isPending) return <p className="text-muted">Loading case…</p>
   if (item.isError) {
@@ -135,7 +139,7 @@ export function CasePage() {
           <button
             key={name}
             type="button"
-            onClick={() => setTab(name)}
+            onClick={() => { setLinkFilter('all'); setTab(name) }}
             className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
               tab === name
                 ? 'border-brand-400 text-brand-300'
@@ -147,6 +151,8 @@ export function CasePage() {
         ))}
       </div>
 
+      {tab === 'Overview' && <Dashboard caseId={caseId} go={(t, filter) => { setLinkFilter(filter ?? 'all'); setTab(t) }} />}
+      {tab === 'Overview' && <TeamSection caseId={caseId} canManage={canManage} closed={closed || archived} myId={me.data?.id} />}
       {tab === 'Overview' && (
         <dl className="grid max-w-2xl grid-cols-[10rem_1fr] gap-y-3 rounded-xl border border-line bg-panel p-6 text-sm">
           <dt className="text-muted">Scene</dt>
@@ -174,7 +180,7 @@ export function CasePage() {
         />
       )}
       {tab === 'Links' && (
-        <LinksTab caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} closed={closed || archived} />
+        <LinksTab key={linkFilter} initialFilter={linkFilter} caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} canSearch={can(me.data?.permissions, 'analysis.search')} closed={closed || archived} />
       )}
       {tab === 'Describe people' && (
         <DescribePeopleTab caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} closed={closed || archived} />
@@ -182,6 +188,7 @@ export function CasePage() {
       {tab === 'Check colours' && (
         <CheckColoursTab caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} closed={closed || archived} />
       )}
+      {tab === 'Graph' && <GraphTab caseId={caseId} go={(t) => setTab(t)} />}
       {tab === 'Timeline' && (
         <TimelineTab caseId={caseId} incidentStart={data.incident_start} incidentEnd={data.incident_end} />
       )}

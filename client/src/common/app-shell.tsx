@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { useMe, useSignOut } from '../accounts/config/hooks.ts'
+import { can } from '../accounts/config/utils.ts'
 
 export function AppShell() {
   const me = useMe()
@@ -15,6 +16,11 @@ export function AppShell() {
             NexusAI
           </Link>
           <div className="flex items-center gap-4 text-sm">
+            {can(me.data?.permissions, 'users.manage') && (
+              <Link to="/users" className="font-medium text-body hover:text-ink">
+                Accounts
+              </Link>
+            )}
             <span className="text-right leading-tight">
               <span className="block font-medium text-ink">{me.data?.name}</span>
               <span className="block text-muted">{me.data?.role}</span>

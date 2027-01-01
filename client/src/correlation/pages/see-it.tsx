@@ -4,20 +4,19 @@ import { Box } from '../../evidence/pages/evidence-viewer.tsx'
 import { EvidenceService } from '../../evidence/config/services.ts'
 import { boxAt, evidenceKeys, fileUrl } from '../../evidence/config/utils.ts'
 import type { Observation } from '../../evidence/config/models.ts'
-import type { Link } from '../config/models.ts'
 
 const LOOK = 'this one'
 
 // Shows the exact picture or video moment a link points at, with a box around only that one.
-export function SeeIt({ caseId, link }: { caseId: string; link: Link }) {
+export function SeeIt({ caseId, observationId, evidenceId }: { caseId: string; observationId: string | null; evidenceId: string }) {
   const observations = useQuery({
     queryKey: evidenceKeys.observations(caseId),
     queryFn: () => EvidenceService.observations(caseId),
   })
   if (observations.isPending) return <p className="text-sm text-muted">Opening…</p>
-  const o = observations.data?.find((x) => x.id === link.observation_b_id)
+  const o = observations.data?.find((x) => x.id === observationId)
   if (!o) return <p className="text-sm text-muted">This one can no longer be shown, because the evidence was read again.</p>
-  const src = fileUrl(caseId, link.evidence_b_id)
+  const src = fileUrl(caseId, evidenceId)
   return o.source === 'video' ? <VideoMoment src={src} o={o} /> : <PictureMoment src={src} o={o} />
 }
 

@@ -7,6 +7,7 @@ class SignInInput(serializers.Serializer):
 
 
 MIN_PASSWORD = 10
+REQUESTABLE_ROLES = ["Lead Investigator", "Investigator", "Viewer"]  # nobody can ask to be an Admin
 
 
 class ChangePasswordInput(serializers.Serializer):
@@ -14,11 +15,22 @@ class ChangePasswordInput(serializers.Serializer):
     new_password = serializers.CharField(min_length=MIN_PASSWORD, max_length=256, trim_whitespace=False)
 
 
-class CreateUserInput(serializers.Serializer):
-    email = serializers.EmailField(max_length=254)
+class RequestAccessInput(serializers.Serializer):
     name = serializers.CharField(max_length=150)
-    role_id = serializers.UUIDField()
+    email = serializers.EmailField(max_length=254)
+    organisation = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    requested_role = serializers.ChoiceField(choices=REQUESTABLE_ROLES, required=False, allow_blank=True, default="")
     password = serializers.CharField(min_length=MIN_PASSWORD, max_length=256, trim_whitespace=False)
+
+
+class ApproveInput(serializers.Serializer):
+    role_id = serializers.UUIDField()
+
+
+class ResetPasswordInput(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    code = serializers.CharField(max_length=40)
+    new_password = serializers.CharField(min_length=MIN_PASSWORD, max_length=256, trim_whitespace=False)
 
 
 class UpdateUserInput(serializers.Serializer):

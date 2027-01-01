@@ -41,3 +41,22 @@ export const useRestoreCase = (id: string) => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: caseKeys.all }),
   })
 }
+
+export const useMembers = (caseId: string) =>
+  useQuery({ queryKey: ['members', caseId], queryFn: () => CaseService.members(caseId) })
+
+export const useAddMember = (caseId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { email: string; is_lead: boolean }) => CaseService.addMember(caseId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', caseId] }),
+  })
+}
+
+export const useRemoveMember = (caseId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => CaseService.removeMember(caseId, userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['members', caseId] }),
+  })
+}

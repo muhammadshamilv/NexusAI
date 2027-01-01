@@ -19,6 +19,9 @@ export const useReviewLink = (caseId: string) => {
   return useMutation({
     mutationFn: ({ linkId, decision }: { linkId: string; decision: Decision }) =>
       LinkService.review(caseId, linkId, decision),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: linkKeys.list(caseId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: linkKeys.list(caseId) })
+      queryClient.invalidateQueries({ queryKey: ['graph', caseId] })
+    },
   })
 }

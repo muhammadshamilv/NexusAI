@@ -28,6 +28,9 @@ INSTALLED_APPS = [
     "correlation",
     "colourcheck",
     "peoplelabel",
+    "search",
+    "dashboard",
+    "graph",
 ]
 
 MIDDLEWARE = [
@@ -104,6 +107,11 @@ TAXONOMY_FILE = BASE_DIR.parent.parent / "shared" / "taxonomy.json"
 
 # Background work (Celery + Redis). A worker process reads evidence one file at a time.
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+# Only the search sentence needs an answer back from the worker (a few seconds, then it is forgotten).
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL if CELERY_BROKER_URL.startswith("redis") else "cache+memory://"
+CELERY_RESULT_EXPIRES = 300
+CELERY_TASK_IGNORE_RESULT = True
+SEARCH_SENTENCE_WAIT_SECONDS = 5  # if the model has not answered by then, search by colour and kind alone
 CELERY_TASK_ACKS_LATE = True  # a task that dies halfway is run again
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TIMEZONE = TIME_ZONE
@@ -117,4 +125,4 @@ VIDEO_SAMPLE_FPS = env.float("VIDEO_SAMPLE_FPS", default=10.0)
 VIDEO_CONF = env.float("VIDEO_CONF", default=0.4)  # lower finds more, and more mistakes
 VIDEO_BAG_CONF = env.float("VIDEO_BAG_CONF", default=0.2)  # bags are small, so they get a lower bar
 VIDEO_IMGSZ = env.int("VIDEO_IMGSZ", default=1280)  # bigger finds small things (bags at night), but is slower
-MODEL_VERSIONS = {"statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}
+MODEL_VERSIONS = {"people_search": "m3 siglip2-base-patch16-224 (untrained)", "statement_reader": "m4 2.0.0 (RoBERTa-base)", "detector": "yolo26m pretrained + pipeline 1.0.0"}
