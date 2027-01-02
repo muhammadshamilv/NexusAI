@@ -57,7 +57,7 @@ def main(weights, split):
         for i, name in coco_names.items():
             f.write(f"  {i}: {name}\n")
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-    res = YOLO(weights).val(data=yaml, split=split, imgsz=960, batch=8, conf=0.001,
+    res = YOLO(weights).val(data=yaml, split=split if split in ("val", "test") else "val", imgsz=960, batch=8, conf=0.001,
                             device=device, plots=False, verbose=False)
     out = {"weights": weights, "split": split, "frames": n,
            "mAP50-95": float(res.box.map), "mAP50": float(res.box.map50), "per_class": {}}
