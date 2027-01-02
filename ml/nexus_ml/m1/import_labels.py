@@ -27,7 +27,7 @@ def main(zip_path):
         if not (member.startswith("labels/") and member.endswith(".txt")):
             continue
         frame = os.path.basename(member)[:-4]
-        split = next((s for s in ("train", "val", "test")
+        split = next((s for s in ("train", "val", "test", "fresh")
                       if os.path.exists(f"{ROOT}/images/{s}/{frame}.jpg")), None)
         if split is None:
             print("WARNING: no image for", frame)
