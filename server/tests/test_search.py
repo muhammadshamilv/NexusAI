@@ -265,3 +265,44 @@ def test_an_accepted_search_result_is_kept_until_it_is_rejected(lead, scene):
 
 def test_kept_results_are_for_case_members_only(other_lead, scene):
     assert other_lead.get(f"/api/cases/{scene['case_id']}/search-kept").status_code == 404
+
+
+# ---- a person and a car in one sentence ---------------------------------------------------------
+
+def test_a_sentence_can_name_a_person_and_a_car():
+    p = parse("person in a black jacket with a black bag getting into a white car")
+    assert p["classes"] == ["person"] and p["attributes"] == {"upper_colour": "black", "carried_colour": "black"}
+    assert p["companion"] == {"classes": ["car"], "attributes": {"colour": "white"}}
+    assert p["understood"] == "Person · top black · bag black + Car · colour white"
+    assert parse("black bag and white car")["companion"]["classes"] == ["car"]
+    assert parse("person in a blue hoodie")["companion"] is None and parse("white car")["companion"] is None
+    assert "error" in parse("blue trousers on a car")  # a car with no colour of its own is still a mistake
+
+
+def test_things_found_together_at_the_same_moment_come_first(lead, scene):
+    video = scene["blue"].evidence
+    near = make_obs(video, "video", "car", {"colour": "white"}, start=at(22, 0), end=at(22, 1))  # beside the blue person
+    body = search(lead, scene, "person in a blue hoodie and a white car").json()
+    assert body["understood"] == "Person · top blue + Car · colour white"
+    [pair] = body["combined"]
+    assert {p["observation_id"] for p in pair["parts"]} == {str(scene["blue"].id), str(near.id)}
+    assert pair["strength"] in ("moderate", "strong") and pair["evidence"]["kind"] == "video"
+    # the white car seen two hours earlier is a single result below, and nothing is shown twice
+    assert [r["observation_id"] for r in body["results"]] == [str(scene["car"].id)]
+
+
+def test_no_pair_when_the_two_things_are_far_apart_in_time(lead, scene):
+    body = search(lead, scene, "person in a blue hoodie and a white car").json()  # blue at 22:00, car at 20:00
+    assert body["combined"] == []
+    assert {r["observation_id"] for r in body["results"]} == {str(scene["blue"].id), str(scene["car"].id)}
+
+
+def test_a_pair_can_be_accepted_through_feedback_on_both_and_both_are_kept(lead, scene):
+    near = make_obs(scene["blue"].evidence, "video", "car", {"colour": "white"}, start=at(22, 0), end=at(22, 1))
+    body = search(lead, scene, "person in a blue hoodie and a white car").json()
+    for part in body["combined"][0]["parts"]:
+        assert feedback(lead, scene, {"observation_id": part["observation_id"], "decision": "relevant"}, body["search_id"]).status_code == 201
+    kept = lead.get(f"/api/cases/{scene['case_id']}/search-kept").json()
+    assert {k["observation_id"] for k in kept} == {str(scene["blue"].id), str(near.id)}
+    car = next(k for k in kept if k["observation_id"] == str(near.id))
+    assert any("your search says white" in r["text"] for r in car["reasons"])  # the car is judged by the car's words

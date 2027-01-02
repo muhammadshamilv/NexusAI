@@ -5,6 +5,7 @@ from activity.mutation import ActivityMutationService
 from cases.utils import CASE_ENTITY
 from colourcheck.query import checked_colours
 from correlation.finder import MODEL_VERSION, compare
+from correlation.scenes import WINDOW
 from correlation.service import _describe, _item
 from evidence.models import EvidenceStatus
 from observations.models import Observation, ObservationSource
@@ -15,6 +16,7 @@ from .models import PersonVector, Search, SearchFeedback
 from .parser import parse_query
 
 MAX_RESULTS = 20
+MAX_COMBINED = 10
 RANK = {"strong": 0, "moderate": 1, "weak": 2}
 LOOKS_TOP = 10  # a person in the picture model's top 10 gets a "looks like your words" reason
 LOOKS_ADD = 5  # and the top 5 are shown even when the colours could not be compared
@@ -100,6 +102,44 @@ def _with_look(row, looks, total):
     return row
 
 
+def _near(a, b) -> bool:
+    """Two results are at the same moment: the same video or picture, and within WINDOW seconds of each other.
+    A picture has one moment, so two results in the same picture always are."""
+    if a["evidence_id"] != b["evidence_id"]:
+        return False
+    if a["evidence"]["kind"] == "image":
+        return True
+    if a["starts_at"] is None or b["starts_at"] is None:
+        return False
+    return a["starts_at"] <= b["ends_at"] + WINDOW and b["starts_at"] <= a["ends_at"] + WINDOW
+
+
+def _combine(main_rows, companion_rows) -> list[dict]:
+    """Pair each result for the first thing with a result for the second thing at the same moment. Best pairs first,
+    and a result is used in one pair only, so the leftovers stay as single results below."""
+    pairs = []
+    for a in main_rows:
+        for b in companion_rows:
+            if _near(a, b):
+                weakest = max((a["strength"], b["strength"]), key=RANK.get)
+                pairs.append({"strength": weakest, "score": round(a["score"] + b["score"], 3), "parts": [a, b]})
+    pairs.sort(key=lambda p: (RANK[p["strength"]], -p["score"]))
+    used, out = set(), []
+    for pair in pairs:
+        ids = {p["observation_id"] for p in pair["parts"]}
+        if ids & used:
+            continue
+        used |= ids
+        first = min((p for p in pair["parts"] if p["starts_at"]), key=lambda p: p["starts_at"], default=None)
+        last = max((p for p in pair["parts"] if p["ends_at"]), key=lambda p: p["ends_at"], default=None)
+        pair["evidence"] = pair["parts"][0]["evidence"]
+        pair["evidence_id"] = pair["parts"][0]["evidence_id"]
+        pair["starts_at"] = first["starts_at"] if first else None
+        pair["ends_at"] = last["ends_at"] if last else None
+        out.append(pair)
+    return out[:MAX_COMBINED]
+
+
 class FeedbackService:
     @staticmethod
     def give(actor_id, case, search_id, observation_id, decision, note) -> dict:
@@ -136,8 +176,12 @@ class FeedbackService:
                 continue
             item = _item(obs, checks)
             reasons = []
+            said = row.search.understood
+            companion = said.get("companion") or {}
+            # A search for a person and a car has words for each: use the words for this kind of thing.
+            mine = companion if obs.object_class in (companion.get("classes") or []) else said
             for name, word in COLOUR_WORDS.items():
-                wanted = (row.search.understood.get("attributes") or {}).get(name)
+                wanted = (mine.get("attributes") or {}).get(name)
                 found = item["attributes"].get(name)
                 seen = found.get("value") if isinstance(found, dict) else None
                 if not wanted or seen in (None, "", "unknown", "mixed"):
@@ -159,52 +203,65 @@ class SearchService:
     def run(actor_id, case, text: str, kind: str | None = None) -> dict:
         parsed = parse_query(text, load_taxonomy())
         if "error" in parsed:
-            return {"understood": None, "unread": [], "notice": None, "results": [], "message": parsed["error"], "search_id": None}
+            return {"understood": None, "unread": [], "notice": None, "results": [], "combined": [], "message": parsed["error"], "search_id": None}
 
         others = _candidates(case.id, kind)
-        found, not_compared = [], []
+        parts = [{"classes": parsed["classes"], "attributes": parsed["attributes"]}]
+        if parsed.get("companion"):
+            parts.append(parsed["companion"])
         looks, looked_at, notice = (None, 0, None)
         if "person" in parsed["classes"]:
             looks, looked_at, notice = _looks(case.id, kind, text)
-        for object_class in parsed["classes"]:
-            probe = {
-                "id": "search", "object_class": object_class, "attributes": {k: {"value": v} for k, v in parsed["attributes"].items()},
-                "starts_at": None, "ends_at": None, "is_negated": False, "is_uncertain": False,
-                "text_start": None, "text_end": None, "confidence": 1.0,
-            }
-            for other in others:
-                result = compare(probe, other, voice="your search")
-                if result is None:
-                    if object_class == "person" and not _knows_any(other, parsed["attributes"]):
-                        not_compared.append(other)  # colours unreadable: the look may still help
-                    continue  # (a person whose colours were read and clash is never brought back)
-                if result["strength"] == "weak":
-                    continue  # a search shows only real matches: a clash is not a result
-                reasons = [r for r in result["reasons"] if r["code"] != "time_unknown"]
-                found.append(_row(other, result["strength"], result["score"], reasons))
-        if looks is not None:
-            found = [_with_look(r, looks, looked_at) for r in found]
-            for other in not_compared:
-                rank = looks.get(str(other["id"]))
-                if rank is not None and rank < LOOKS_ADD:
-                    found.append(_row(other, "weak", LOOKS_BONUS * (1 - rank / looked_at), [_look_reason(rank, looked_at, only=True)]))
-        found.sort(key=lambda r: (RANK[r["strength"]], -r["score"]))
-        results = found[:MAX_RESULTS]
+        part_rows = []  # what each part of the sentence found, best first
+        for part in parts:
+            found, not_compared = [], []
+            for object_class in part["classes"]:
+                probe = {
+                    "id": "search", "object_class": object_class, "attributes": {k: {"value": v} for k, v in part["attributes"].items()},
+                    "starts_at": None, "ends_at": None, "is_negated": False, "is_uncertain": False,
+                    "text_start": None, "text_end": None, "confidence": 1.0,
+                }
+                for other in others:
+                    result = compare(probe, other, voice="your search")
+                    if result is None:
+                        if object_class == "person" and not _knows_any(other, part["attributes"]):
+                            not_compared.append(other)  # colours unreadable: the look may still help
+                        continue  # (a person whose colours were read and clash is never brought back)
+                    if result["strength"] == "weak":
+                        continue  # a search shows only real matches: a clash is not a result
+                    reasons = [r for r in result["reasons"] if r["code"] != "time_unknown"]
+                    found.append(_row(other, result["strength"], result["score"], reasons))
+            if looks is not None and "person" in part["classes"]:
+                found = [_with_look(r, looks, looked_at) for r in found]
+                for other in not_compared:
+                    rank = looks.get(str(other["id"]))
+                    if rank is not None and rank < LOOKS_ADD:
+                        found.append(_row(other, "weak", LOOKS_BONUS * (1 - rank / looked_at), [_look_reason(rank, looked_at, only=True)]))
+            found.sort(key=lambda r: (RANK[r["strength"]], -r["score"]))
+            part_rows.append(found)
+        # Things found together at the same moment come first. Everything not used in such a pair stays as a single result.
+        combined = _combine(part_rows[0], part_rows[1]) if len(part_rows) > 1 else []
+        in_pair = {p["observation_id"] for c in combined for p in c["parts"]}
+        singles = [r for rows in part_rows for r in rows if r["observation_id"] not in in_pair]
+        singles.sort(key=lambda r: (RANK[r["strength"]], -r["score"]))
+        results = singles[:MAX_RESULTS]
+        shown = [p for c in combined for p in c["parts"]] + results
         unread = parsed["unread"]
         if looks is not None:
             unread = [n for n in unread if not n.startswith(CLOTHING_NOTE)]
             notice = "Your words were also compared with how each person looks. That part is only a guess."
         record = Search.objects.create(
-            case=case, user_id=actor_id, query=text[:300], understood={"classes": parsed["classes"], "attributes": parsed["attributes"]},
-            result_count=len(results), model_version=MODEL_VERSION,
+            case=case, user_id=actor_id, query=text[:300],
+            understood={"classes": parsed["classes"], "attributes": parsed["attributes"], "companion": parsed.get("companion")},
+            result_count=len(shown), model_version=MODEL_VERSION,
             results=[{"observation_id": r["observation_id"], "strength": r["strength"], "score": round(r["score"], 3),
-                      "reason_codes": [x["code"] for x in r["reasons"]]} for r in results],
+                      "reason_codes": [x["code"] for x in r["reasons"]]} for r in shown],
         )
         # The log says a search happened, never what was typed or found.
         ActivityMutationService.record(actor_id, "evidence.searched", CASE_ENTITY, case.id,
                                        f"Searched the evidence in case {case.reference}", case_id=case.id)
         return {
-            "understood": parsed["understood"], "unread": unread, "notice": notice, "results": results,
-            "message": None if results else "No good match. Nothing in this case fits those words well enough to show.",
+            "understood": parsed["understood"], "unread": unread, "notice": notice, "results": results, "combined": combined,
+            "message": None if shown else "No good match. Nothing in this case fits those words well enough to show.",
             "search_id": str(record.id), "model_version": MODEL_VERSION,
         }

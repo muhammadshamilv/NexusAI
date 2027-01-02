@@ -12,11 +12,23 @@ export type SearchResult = {
   reasons: Reason[]
 }
 
+// Two things of one sentence (a person and a car) found at the same moment of the same video or picture.
+export type CombinedResult = {
+  strength: Strength // the weaker of the two
+  score: number
+  evidence_id: string
+  evidence: { id: string; title: string; kind: 'video' | 'image' }
+  starts_at: string | null
+  ends_at: string | null
+  parts: SearchResult[]
+}
+
 export type SearchAnswer = {
   understood: string | null
   unread: string[]
   notice: string | null
   results: SearchResult[]
+  combined: CombinedResult[]
   message: string | null
   search_id: string | null
 }
