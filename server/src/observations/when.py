@@ -20,6 +20,8 @@ MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
                 "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
 NUMBER = "|".join(NUMBER_WORDS) + r"|\d{1,2}"
+MINUTE_WORDS = {"five": 5, "ten": 10, "twenty": 20, "twenty five": 25, "twenty-five": 25}
+MINUTES = "|".join(sorted(MINUTE_WORDS, key=len, reverse=True)) + r"|\d{1,2}"
 
 DATES = [  # day first, as in India
     (re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MONTH})\b\.?,?(?:\s+(\d{{4}}))?", re.I), "dmy"),
@@ -33,6 +35,9 @@ CLOCKS = [
     (re.compile(r"\b(\d{1,2})\s*([ap])\.?m\b", re.I), "h_meridiem"),
     (re.compile(rf"\b({NUMBER})\s*o'?\s?clock\b", re.I), "oclock"),
     (re.compile(rf"\b(half past|quarter past|quarter to)\s+({NUMBER})\b", re.I), "fraction"),
+    (re.compile(rf"\b({MINUTES})\s+past\s+({NUMBER})\b", re.I), "minutes_past"),  # "five past ten"
+    # "ten to five" is only a time after a word like "at", so "ten to fifteen people" is not read as one
+    (re.compile(rf"\b(?:at|about|around|by|until|till|before|after|was|near|nearly|almost)\s+({MINUTES})\s+to\s+({NUMBER})\b", re.I), "minutes_to"),
 ]
 DAY_PARTS = {"morning": (6, 12), "afternoon": (12, 17), "evening": (17, 21), "night": (21, 24)}
 DAY_PART = re.compile(r"\b(morning|afternoon|evening|night)\b", re.I)
@@ -94,14 +99,20 @@ def _clocks(masked: str) -> list[dict]:
                 hour, meridiem = int(m[1]), m[2].lower() + "m"
             elif kind == "oclock":
                 hour = _number(m[1])
+            elif kind in ("minutes_past", "minutes_to"):
+                minutes = MINUTE_WORDS.get(m[1].lower().replace("  ", " ")) or int(m[1])
+                base = _number(m[2])
+                if not 0 < minutes < 60:
+                    continue
+                hour, minute = (base, minutes) if kind == "minutes_past" else ((base - 1) or 12, 60 - minutes)
             else:
                 base = _number(m[2])
                 phrase = m[1].lower()
-                hour, minute = (base, 30) if phrase == "half past" else (base, 15) if phrase == "quarter past" else (base - 1, 45)
+                hour, minute = (base, 30) if phrase == "half past" else (base, 15) if phrase == "quarter past" else ((base - 1) or 12, 45)
             if not (0 <= minute < 60) or hour > 24 or (meridiem and not 1 <= hour <= 12):
                 continue
             taken.append((m.start(), m.end()))
-            found.append({"start": m.start(), "end": m.end(), "hour": hour, "minute": minute, "meridiem": meridiem})
+            found.append({"start": m.start(1) if kind == "minutes_to" else m.start(), "end": m.end(), "hour": hour, "minute": minute, "meridiem": meridiem})
     return sorted(found, key=lambda c: c["start"])
 
 
@@ -119,6 +130,8 @@ def _resolve_hour(clock: dict, text: str, incident: datetime) -> tuple[int, bool
             return hour % 12, False
         if word in ("afternoon", "evening"):
             return (hour % 12) + 12, False
+        if hour == 12:
+            return 0, False  # twelve at night is midnight
         return ((hour % 12) + 12 if hour >= 6 else hour % 12), False  # night: 10 -> 22, 2 -> 2
     # No help in the words: take the reading closest to the time of the incident, and say so.
     local = timezone.localtime(incident)

@@ -15,6 +15,9 @@ The rules, in one place:
      at most. It is not a mismatch. (Measured by hand on real clips: "said grey, really white" was
      the most common colour mistake.)
  7. Strength is a word, never a percentage.
+ 8. Night and infrared video has no readable colour. When a witness gave a colour, the video explicitly could not
+    read one (value "unknown"), the kind of thing is the same and the times agree, the link is still suggested, but
+    it is always Weak and it says that it rests on the kind of thing and the time only. Search does not do this.
 """
 import math
 from datetime import datetime
@@ -121,7 +124,33 @@ def _compare_attributes(stmt: dict, other: dict) -> list[dict]:
     return rows
 
 
-def compare(stmt: dict, other: dict, voice: str = "the statement") -> dict | None:
+def _colour_unreadable(stmt: dict, other: dict) -> bool:
+    """True when the statement names a colour that the video explicitly could not read (night, infrared)."""
+    names = ("upper_colour", "lower_colour") if stmt["object_class"] == "person" else ("colour",)
+    return any(known(value_of(stmt["attributes"], n)) and value_of(other["attributes"], n) == "unknown" for n in names)
+
+
+def _night_link(stmt: dict, other: dict, voice: str) -> dict | None:
+    """Rule 8. A Weak link from kind and time only, when the time clearly agrees."""
+    closeness, _ = time_closeness(stmt["starts_at"], stmt["ends_at"], other["starts_at"], other["ends_at"])
+    if closeness is None or closeness < 0.5:
+        return None
+    word = _kind_word(other)
+    quality = min(1.0, max(0.0, other["confidence"]))
+    reasons = [
+        {"code": "colour_unreadable", "kind": "note", "supports": False, "weight": 0.0, "pointer": _pointer(other),
+         "text": (f"The {word} has no readable colour (dark or infrared), so this is matched by the kind of thing and the time only. "
+                  f"Check it by eye")},
+        {"code": "time_closeness", "kind": "support", "supports": True, "weight": 0.0, "pointer": _pointer(other),
+         "text": (f"Times agree: the {word} shows it at {span_text(other['starts_at'], other['ends_at'])}, "
+                  f"{voice} says {span_text(stmt['starts_at'], stmt['ends_at'])}")},
+    ]
+    values = {"class_match": 1, "attributes_compared": 0, "time_closeness": round(closeness, 4),
+              "detection_confidence": round(quality, 4), "witness_uncertain": int(stmt["is_uncertain"]), "colour_unreadable": 1}
+    return {"score": round(0.3 * (0.8 * closeness + 0.2 * quality), 4), "strength": "weak", "values": values, "reasons": reasons}
+
+
+def compare(stmt: dict, other: dict, voice: str = "the statement", unreadable_links: bool = False) -> dict | None:
     """Compare one statement item (or a search, with voice="your search") with one item from a camera or
     picture. None means: no link."""
     if stmt["is_negated"] or stmt["object_class"] != other["object_class"]:
@@ -130,6 +159,8 @@ def compare(stmt: dict, other: dict, voice: str = "the statement") -> dict | Non
     agree = [r for r in rows if r["agrees"]]
     clash = [r for r in rows if not r["agrees"]]
     if not agree:  # rule 4: needs at least one matching description
+        if unreadable_links and not rows and _colour_unreadable(stmt, other):
+            return _night_link(stmt, other, voice)  # rule 8
         return None
     weight_of = lambda r: 0.5 if r.get("close") else 1.0  # a close match is half a match
     agreeing = sum(weight_of(r) for r in agree)
@@ -226,7 +257,7 @@ def find_links(statement_items: list[dict], other_items: list[dict], ranker=None
     for stmt in statement_items:
         best: dict = {}
         for other in other_items:
-            result = compare(stmt, other)
+            result = compare(stmt, other, unreadable_links=True)
             if result is None:
                 continue
             if ranker is not None:

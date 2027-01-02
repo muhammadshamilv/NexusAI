@@ -1,9 +1,23 @@
-import { Ban, FileText, Image, RotateCw, Video } from 'lucide-react'
+import { Ban, Pencil, FileText, Image, RotateCw, Video } from 'lucide-react'
 import { useState } from 'react'
-import { useObservations, useEvidenceList, useRetryEvidence, useWithdrawEvidence } from '../config/hooks.ts'
-import type { Evidence } from '../config/models.ts'
+import { useCameras, useEditEvidence, useObservations, useEvidenceList, useRetryEvidence, useWithdrawEvidence } from '../config/hooks.ts'
+import type { Evidence, EvidenceChanges } from '../config/models.ts'
 import { KIND_LABEL, STATUS_LABEL, isBusy, sizeText } from '../config/utils.ts'
 import { formatDateTime } from '../../cases/config/utils.ts'
+
+const ZONE = 'Asia/Kolkata'
+
+/** The value a date box needs, in the same clock the site shows (India time). */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return ''
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: ZONE, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).format(new Date(iso))
+  return parts.replace(' ', 'T')
+}
+
+const toInstant = (local: string) => `${local.length === 16 ? `${local}:00` : local}+05:30`
 import { EvidenceViewer } from './evidence-viewer.tsx'
 import { UploadPanel } from './upload-panel.tsx'
 
@@ -26,6 +40,10 @@ function Row({ item, caseId, canUpload, canWithdraw, closed, open, onOpen }: {
 }) {
   const retry = useRetryEvidence(caseId)
   const withdraw = useWithdrawEvidence(caseId)
+  const edit = useEditEvidence(caseId)
+  const cameras = useCameras(caseId)
+  const [draft, setDraft] = useState<{ title: string; label: string; when: string; camera: string } | null>(null)
+  const hasTime = item.kind === 'video' || item.kind === 'image'
   const Icon = ICON[item.kind as keyof typeof ICON] ?? FileText
   const [reason, setReason] = useState<string | null>(null)
 
@@ -40,6 +58,7 @@ function Row({ item, caseId, canUpload, canWithdraw, closed, open, onOpen }: {
             {item.witness_label && ` · ${item.witness_label}`} · {sizeText(item.size_bytes)}
           </span>
           <span className="block text-xs text-muted">added {formatDateTime(item.created_at)}</span>
+          {hasTime && <span className="block text-xs text-muted">recorded {item.recorded_at ? formatDateTime(item.recorded_at) : 'time not set'}</span>}
         </button>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE[item.status]}`}>{STATUS_LABEL[item.status]}</span>
       </div>
@@ -47,6 +66,11 @@ function Row({ item, caseId, canUpload, canWithdraw, closed, open, onOpen }: {
         {(item.status === 'failed' || item.status === 'ready') && canUpload && !closed && (
           <button type="button" onClick={() => retry.mutate(item.id)} disabled={retry.isPending} className="flex items-center gap-1 rounded-md border border-line-strong px-2 py-1 text-xs font-medium hover:bg-raised">
             <RotateCw className="size-3.5" aria-hidden /> {item.status === 'failed' ? 'Try again' : 'Read again'}
+          </button>
+        )}
+        {canUpload && !closed && draft === null && (
+          <button type="button" onClick={() => setDraft({ title: item.title, label: item.witness_label, when: toLocalInput(item.recorded_at), camera: item.camera_id ?? '' })} className="flex items-center gap-1 rounded-md border border-line-strong px-2 py-1 text-xs font-medium hover:bg-raised">
+            <Pencil className="size-3.5" aria-hidden /> Edit
           </button>
         )}
         {canWithdraw && !closed && reason === null && (
@@ -57,6 +81,51 @@ function Row({ item, caseId, canUpload, canWithdraw, closed, open, onOpen }: {
       </div>
       {item.status === 'failed' && item.status_message && <p className="mt-1 pl-8 text-xs text-red-300">{item.status_message}</p>}
       {item.status === 'ready' && item.status_message && <p className="mt-1 pl-8 text-xs text-muted">{item.status_message}</p>}
+      {draft !== null && (
+        <form
+          className="mt-2 grid gap-2 pl-8 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const changes: EvidenceChanges = {}
+            if (draft.title.trim() !== item.title) changes.title = draft.title.trim()
+            if (item.kind === 'statement' && draft.label.trim() !== item.witness_label) changes.witness_label = draft.label.trim()
+            if (hasTime) {
+              if (draft.when && draft.when !== toLocalInput(item.recorded_at)) changes.recorded_at = toInstant(draft.when)
+              if (draft.camera !== (item.camera_id ?? '')) changes.camera_id = draft.camera || null
+            }
+            if (Object.keys(changes).length) edit.mutate({ id: item.id, changes })
+            setDraft(null)
+          }}
+        >
+          <label className="grid gap-1 text-xs text-muted">Name
+            <input aria-label="Name" autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={150} className="rounded-md border border-line-strong px-3 py-1.5 text-sm text-ink" />
+          </label>
+          {item.kind === 'statement' && (
+            <label className="grid gap-1 text-xs text-muted">Witness label
+              <input aria-label="Witness label" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} maxLength={60} className="rounded-md border border-line-strong px-3 py-1.5 text-sm text-ink" />
+            </label>
+          )}
+          {hasTime && (
+            <>
+              <label className="grid gap-1 text-xs text-muted">Camera
+                <select aria-label="Camera" value={draft.camera} onChange={(e) => setDraft({ ...draft, camera: e.target.value })} className="rounded-md border border-line-strong px-3 py-1.5 text-sm text-ink">
+                  {item.kind === 'image' && <option value="">No camera</option>}
+                  {cameras.data?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.place ? ` · ${c.place}` : ''}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs text-muted">When it was recorded
+                <input aria-label="When it was recorded" type="datetime-local" step="1" value={draft.when} onChange={(e) => setDraft({ ...draft, when: e.target.value })} className="rounded-md border border-line-strong px-3 py-1.5 text-sm text-ink" />
+              </label>
+              <p className="text-xs text-muted">A new camera or time makes the computer read it again.</p>
+            </>
+          )}
+          <div className="flex gap-2">
+            <button type="submit" disabled={!draft.title.trim() || edit.isPending} className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">Save</button>
+            <button type="button" onClick={() => setDraft(null)} className="rounded-md px-3 py-1.5 text-sm text-body">Cancel</button>
+          </div>
+        </form>
+      )}
+      {edit.error && <p className="mt-1 pl-8 text-xs text-red-300">{edit.error.message}</p>}
       {reason !== null && (
         <form
           className="mt-2 flex flex-wrap gap-2 pl-8"

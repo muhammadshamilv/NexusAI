@@ -3,14 +3,15 @@ import { useState } from 'react'
 import { STRENGTH_STYLE, STRENGTH_WORD, timeRange } from '../../correlation/config/utils.ts'
 import { ReasonLine } from '../../correlation/pages/reason-line.tsx'
 import { SeeIt } from '../../correlation/pages/see-it.tsx'
-import { useSearch, useSearchFeedback } from '../config/hooks.ts'
-import type { FeedbackDecision, SearchResult } from '../config/models.ts'
+import { useSearch, useSearchFeedback, useSearchHelp } from '../config/hooks.ts'
+import type { FeedbackDecision, SearchHelp, SearchResult } from '../config/models.ts'
 
+// Shown only while a case has nothing to suggest from yet.
 const EXAMPLES = ['person in a blue hoodie', 'black backpack', 'white car', 'person in a red top and black trousers']
 
 const DECISIONS: { key: FeedbackDecision; name: string }[] = [
-  { key: 'relevant', name: 'Relevant' },
-  { key: 'irrelevant', name: 'Irrelevant' },
+  { key: 'relevant', name: 'Accept' },
+  { key: 'irrelevant', name: 'Reject' },
   { key: 'needs_review', name: 'Needs review' },
 ]
 
@@ -20,17 +21,18 @@ function Feedback({ caseId, searchId, observationId, onDecided }: { caseId: stri
   const [withNote, setWithNote] = useState(false)
   const [chosen, setChosen] = useState<FeedbackDecision | null>(null)
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
-      <span className="text-muted">Useful?</span>
+    <>
       {DECISIONS.map((d) => (
         <button
           key={d.key}
           type="button"
-          disabled={send.isPending}
+          disabled={send.isPending || chosen === d.key}
           onClick={() =>
             send.mutate({ searchId, observation_id: observationId, decision: d.key, note }, { onSuccess: () => { setChosen(d.key); onDecided(d.key) } })
           }
-          className={`rounded-md border px-2.5 py-0.5 ${chosen === d.key ? 'border-brand-400 bg-raised text-ink' : 'border-line-strong text-body hover:bg-raised'} disabled:opacity-60`}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
+            d.key === 'relevant' ? 'bg-emerald-700 text-white hover:bg-emerald-600' : 'border border-line-strong text-body hover:bg-raised'
+          }`}
         >
           {d.name}
         </button>
@@ -42,9 +44,9 @@ function Feedback({ caseId, searchId, observationId, onDecided }: { caseId: stri
       ) : (
         <input aria-label="Optional note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note" className="min-w-40 flex-1 rounded-md border border-line-strong px-3 py-0.5" />
       )}
-      {chosen && <span className="text-muted">Saved</span>}
+      {chosen && <span className="text-muted">{chosen === 'relevant' ? 'Accepted. It is on the Findings tab.' : 'Saved'}</span>}
       {send.isError && <span className="text-red-300">{send.error.message}</span>}
-    </div>
+    </>
   )
 }
 
@@ -77,20 +79,97 @@ function ResultCard({ caseId, r, searchId, canReview }: { caseId: string; r: Sea
           <SeeIt caseId={caseId} observationId={r.observation_id} evidenceId={r.evidence_id} />
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => setSeeing(!seeing)}
-        className="mt-4 flex items-center gap-1.5 rounded-md border border-brand-400/50 px-3 py-1.5 text-sm font-medium text-brand-300 hover:bg-raised"
-      >
-        <Eye className="size-4" aria-hidden /> {seeing ? 'Hide' : 'See it'}
-      </button>
-      {canReview && searchId && <Feedback caseId={caseId} searchId={searchId} observationId={r.observation_id} onDecided={setDecision} />}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSeeing(!seeing)}
+          className="flex items-center gap-1.5 rounded-md border border-brand-400/50 px-3 py-1.5 text-sm font-medium text-brand-300 hover:bg-raised"
+        >
+          <Eye className="size-4" aria-hidden /> {seeing ? 'Hide' : 'See it'}
+        </button>
+        {canReview && searchId && <Feedback caseId={caseId} searchId={searchId} observationId={r.observation_id} onDecided={setDecision} />}
+      </div>
     </article>
+  )
+}
+
+
+const chip = 'rounded-full border border-line-strong px-3 py-1 text-body hover:bg-raised disabled:opacity-50'
+
+// Made from this case, so nobody has to read a statement to know what to type.
+function Suggestions({ help, disabled, onPick }: { help: SearchHelp | undefined; disabled: boolean; onPick: (q: string) => void }) {
+  if (!help || (help.buttons.length === 0 && help.summary.length === 0)) {
+    return (
+      <div className="mt-2 flex flex-wrap gap-2 text-sm">
+        {EXAMPLES.map((e) => (
+          <button key={e} type="button" disabled={disabled} onClick={() => onPick(e)} className="rounded-full border border-line px-3 py-1 text-muted hover:bg-raised">
+            {e}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="mt-3 space-y-4 text-sm">
+      {help.buttons.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs uppercase tracking-wide text-muted">From this case</p>
+          <div className="flex flex-wrap gap-2">
+            {help.buttons.map((b) => (
+              <button key={b.query} type="button" disabled={disabled} onClick={() => onPick(b.query)} className={chip}>
+                {b.query}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(help.summary.length > 0 || help.not_seen.length > 0) && (
+        <div>
+          <p className="mb-1.5 text-xs uppercase tracking-wide text-muted">What is in this case</p>
+          <div className="divide-y divide-line rounded-xl border border-line bg-panel px-4">
+            {help.summary.map((g) => (
+              <div key={g.group} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="text-ink">{g.group}</span>
+                <span className="flex flex-wrap gap-1.5">
+                  {g.items.map((i) => (
+                    <button key={i.query} type="button" disabled={disabled} onClick={() => onPick(i.query)} className={chip}>
+                      {i.label} {i.count}
+                    </button>
+                  ))}
+                  {g.unreadable > 0 && <span className="px-2 py-1 text-muted">colour not readable {g.unreadable}</span>}
+                </span>
+              </div>
+            ))}
+            {help.not_seen.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="text-ink">Said but not seen</span>
+                <span className="flex flex-wrap gap-1.5">
+                  {help.not_seen.map((n) => (
+                    <button
+                      key={n.query}
+                      type="button"
+                      title={`Said by ${n.said_by}`}
+                      disabled={disabled}
+                      onClick={() => onPick(n.query)}
+                      className="rounded-full bg-amber-950 px-3 py-1 text-amber-300 hover:bg-amber-900 disabled:opacity-50"
+                    >
+                      {n.query}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">Counts are what the computer found. One car can be counted twice.</p>
+        </div>
+      )}
+    </div>
   )
 }
 
 export function SearchPanel({ caseId, canSearch, canReview }: { caseId: string; canSearch: boolean; canReview: boolean }) {
   const search = useSearch(caseId)
+  const help = useSearchHelp(caseId)
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'video' | 'image' | null>(null)
   const answer = search.data
@@ -134,13 +213,7 @@ export function SearchPanel({ caseId, canSearch, canReview }: { caseId: string; 
           <Search className="size-4" aria-hidden /> Search
         </button>
       </form>
-      <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        {EXAMPLES.map((e) => (
-          <button key={e} type="button" disabled={!canSearch} onClick={() => run(e)} className="rounded-full border border-line px-3 py-1 text-muted hover:bg-raised">
-            {e}
-          </button>
-        ))}
-      </div>
+      <Suggestions help={help.data} disabled={!canSearch} onPick={run} />
 
       {search.isError && <p className="mt-4 text-red-300">{search.error.message}</p>}
       {answer && (

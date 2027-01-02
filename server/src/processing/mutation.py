@@ -8,6 +8,8 @@ from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError
 
 from activity.mutation import ActivityMutationService
+from cases.models import Case
+from cases.utils import assert_case_open
 from colourcheck.mutation import ColourCheckMutationService
 from correlation.service import CorrelationService
 from evidence.files import make_playable_copy, probe_video, relative_path, safe_absolute_path
@@ -220,6 +222,69 @@ class ProcessingMutationService:
                 f"Read evidence again in case {case.reference}", case_id=case.id,
             )
             queue_processing(item.id)
+        return item
+
+    @staticmethod
+    def edit_details(actor_id, case, evidence_id, data: dict) -> Evidence:
+        """Change the details of evidence: its name, witness label, camera and recording time.
+        The file itself is never changed. A new camera or time means the video or picture is read again,
+        because its times are worked out when it is read."""
+        from evidence.models import Camera
+
+        with transaction.atomic():
+            locked = Case.objects.select_for_update().get(id=case.id)
+            assert_case_open(locked)
+            item = Evidence.objects.select_for_update().get(id=evidence_id, case_id=case.id)
+            if item.withdrawn_at is not None:
+                raise ValidationError({"detail": "This evidence is withdrawn."})
+            has_time = item.kind in (EvidenceKind.VIDEO, EvidenceKind.IMAGE)
+            fields, reread = [], False
+            if "title" in data:
+                title = data["title"].strip()
+                if not title:
+                    raise ValidationError({"detail": "Give it a name."})
+                item.title = title
+                fields.append("title")
+            if "witness_label" in data:
+                if item.kind != EvidenceKind.STATEMENT:
+                    raise ValidationError({"detail": "Only a statement has a witness label."})
+                label = data["witness_label"].strip()
+                if not label:
+                    raise ValidationError({"detail": "Give the statement a witness label, like 'Witness 1'. Never a real name."})
+                item.witness_label = label
+                fields.append("witness_label")
+            if "recorded_at" in data:
+                if not has_time:
+                    raise ValidationError({"detail": "Only a video or a picture has a recording time. A statement takes its date from the case."})
+                if data["recorded_at"] != item.recorded_at:
+                    item.recorded_at, reread = data["recorded_at"], True
+                    fields.append("recorded_at")
+            if "camera_id" in data:
+                if not has_time:
+                    raise ValidationError({"detail": "Only a video or a picture comes from a camera."})
+                camera_id = data["camera_id"]
+                if camera_id is None and item.kind == EvidenceKind.VIDEO:
+                    raise ValidationError({"detail": "A video must come from a camera."})
+                if camera_id is not None and not Camera.objects.filter(id=camera_id, case_id=case.id).exists():
+                    raise ValidationError({"detail": "That camera is not in this case."})
+                if camera_id != item.camera_id:
+                    item.camera_id, reread = camera_id, True
+                    fields.append("camera")
+            if not fields:
+                return item
+            if reread:
+                if item.status not in (EvidenceStatus.FAILED, EvidenceStatus.READY):
+                    raise ValidationError({"detail": "Wait until it has finished being read, then change the camera or time."})
+                item.status = EvidenceStatus.QUEUED
+                item.status_message = ""
+                fields += ["status", "status_message"]
+            item.save(update_fields=fields)
+            ActivityMutationService.record(
+                actor_id, "evidence.edited", "evidence", item.id,
+                f"Edited the details of {item.kind} evidence in case {case.reference}", case_id=case.id,
+            )
+            if reread:
+                queue_processing(item.id)
         return item
 
 

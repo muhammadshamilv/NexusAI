@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from accounts.utils import require_permission
 from cases.query import CaseQueryService
 
+from .help import SearchHelpService
 from .schemas import FeedbackInput, SearchInput
 from .service import FeedbackService, SearchService
 
@@ -26,3 +27,17 @@ class SearchFeedbackRoute(APIView):
         data.is_valid(raise_exception=True)
         v = data.validated_data
         return Response(FeedbackService.give(request.user.id, case, search_id, v["observation_id"], v["decision"], v["note"]), status=201)
+
+
+class SearchHelpRoute(APIView):
+    @require_permission("case.view")
+    def get(self, request: Request, case_id) -> Response:
+        case = CaseQueryService.get_for_member(case_id, request.user.id)
+        return Response(SearchHelpService.for_case(case.id))
+
+
+class SearchKeptRoute(APIView):
+    @require_permission("case.view")
+    def get(self, request: Request, case_id) -> Response:
+        case = CaseQueryService.get_for_member(case_id, request.user.id)
+        return Response(FeedbackService.kept(case.id))

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { EvidenceChanges } from './models.ts'
 import { EvidenceService } from './services.ts'
 import { evidenceKeys, isBusy } from './utils.ts'
 
@@ -58,6 +59,14 @@ export const useWithdrawEvidence = (caseId: string) => {
 export const useRetryEvidence = (caseId: string) => {
   const refresh = useRefresh(caseId)
   return useMutation({ mutationFn: (id: string) => EvidenceService.retry(caseId, id), onSuccess: refresh })
+}
+
+export const useEditEvidence = (caseId: string) => {
+  const refresh = useRefresh(caseId)
+  return useMutation({
+    mutationFn: (v: { id: string; changes: EvidenceChanges }) => EvidenceService.edit(caseId, v.id, v.changes),
+    onSuccess: refresh,
+  })
 }
 
 export const useCreateCamera = (caseId: string) => {

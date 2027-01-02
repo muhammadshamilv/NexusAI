@@ -79,3 +79,6 @@ export type Observation = {
   starts_at: string | null
   ends_at: string | null
 }
+
+// What a person may change about evidence. The file itself is never changed.
+export type EvidenceChanges = { title?: string; witness_label?: string; recorded_at?: string; camera_id?: string | null }

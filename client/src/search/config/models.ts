@@ -25,3 +25,24 @@ export type SearchInput = { query: string; kind: 'video' | 'image' | null }
 
 export type FeedbackDecision = 'relevant' | 'irrelevant' | 'needs_review'
 export type FeedbackInput = { searchId: string; observation_id: string; decision: FeedbackDecision; note: string }
+
+export type SearchHelp = {
+  buttons: { query: string }[]
+  summary: { group: string; items: { label: string; count: number; query: string }[]; unreadable: number }[]
+  not_seen: { query: string; said_by: string }[]
+}
+
+export type KeptResult = {
+  id: string
+  observation_id: string
+  query: string
+  summary: string
+  evidence: { title: string; kind: 'video' | 'image' }
+  starts_at: string | null
+  ends_at: string | null
+  strength: import('../../correlation/config/models.ts').Strength
+  reasons: import('../../correlation/config/models.ts').Reason[]
+  decided_by: string
+  decided_at: string
+  note: string
+}

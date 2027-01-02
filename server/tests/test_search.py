@@ -210,3 +210,58 @@ def test_feedback_is_logged_without_saying_about_what(lead, scene):
     feedback(lead, scene, {"observation_id": answer["results"][0]["observation_id"], "decision": "relevant", "note": "secret note"}, answer["search_id"])
     text = " ".join(e.sentence + e.action for e in ActivityLog.objects.all())
     assert "search.feedback" in text and "secret note" not in text and "hoodie" not in text
+
+
+def test_search_help_gives_buttons_a_summary_and_what_nothing_shows(lead, scene):
+    case = Case.objects.get(id=scene["case_id"])
+    user = CaseMember.objects.get(case=case).user
+    statement = make_evidence(case, user, "statement", "Homeowner", text="x")
+    statement.witness_label = "Witness 2"
+    statement.save()
+    make_obs(statement, "text", "car", {"colour": "white"}, text_start=0, text_end=5)  # the video shows a white car
+    make_obs(statement, "text", "car", {"colour": "green"}, text_start=6, text_end=11)  # nothing shows a green one
+    make_obs(statement, "text", "person", {"upper_colour": "blue", "lower_colour": "black"}, text_start=12, text_end=20)
+    make_obs(statement, "text", "person", {"upper_colour": "pink"}, text_start=21, text_end=25, is_negated=True)
+    body = lead.get(f"/api/cases/{scene['case_id']}/search-help").json()
+
+    queries = [b["query"] for b in body["buttons"]]
+    assert queries == ["white car", "green car", "person in a blue top and black trousers"]  # the negated pink top is left out
+    assert body["not_seen"] == [{"query": "green car", "said_by": "Witness 2"}]  # the blue top IS in the video, the white car too
+    groups = {g["group"]: g for g in body["summary"]}
+    assert groups["Cars"]["items"] == [{"label": "white", "count": 1, "query": "white car"}]
+    assert {i["label"] for i in groups["People"]["items"]} == {"blue top", "red top"}
+
+
+def test_a_thing_with_an_unreadable_colour_is_never_called_not_seen(lead, scene):
+    case = Case.objects.get(id=scene["case_id"])
+    user = CaseMember.objects.get(case=case).user
+    video = make_evidence(case, user, "video", "Night camera")
+    make_obs(video, "video", "car", {"colour": "unknown"}, start=at(23), end=at(23, 1))
+    statement = make_evidence(case, user, "statement", "Witness")
+    make_obs(statement, "text", "car", {"colour": "green"}, text_start=0, text_end=5)
+    body = lead.get(f"/api/cases/{scene['case_id']}/search-help").json()
+    assert body["not_seen"] == []  # the dark car could be the green one
+    assert {g["group"]: g for g in body["summary"]}["Cars"]["unreadable"] == 1
+
+
+def test_search_help_is_for_case_members_only(other_lead, scene):
+    assert other_lead.get(f"/api/cases/{scene['case_id']}/search-help").status_code == 404
+
+
+def test_an_accepted_search_result_is_kept_until_it_is_rejected(lead, scene):
+    answer = search(lead, scene, "person in a blue hoodie").json()
+    obs = answer["results"][0]["observation_id"]
+    url = f"/api/cases/{scene['case_id']}/search-kept"
+    assert lead.get(url).json() == []
+    feedback(lead, scene, {"observation_id": obs, "decision": "relevant"}, answer["search_id"])
+    kept = lead.get(url).json()
+    assert len(kept) == 1 and kept[0]["observation_id"] == obs and kept[0]["query"] == "person in a blue hoodie"
+    assert any("your search says blue, and the video shows blue" in r["text"] for r in kept[0]["reasons"])
+    feedback(lead, scene, {"observation_id": obs, "decision": "irrelevant"}, answer["search_id"])  # the newest decision wins
+    assert lead.get(url).json() == []
+    feedback(lead, scene, {"observation_id": obs, "decision": "needs_review"}, answer["search_id"])
+    assert lead.get(url).json() == []  # needs review is not the same as accepted
+
+
+def test_kept_results_are_for_case_members_only(other_lead, scene):
+    assert other_lead.get(f"/api/cases/{scene['case_id']}/search-kept").status_code == 404

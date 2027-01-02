@@ -378,3 +378,67 @@ def test_finished_evidence_can_be_read_again_and_the_result_is_replaced(lead, ca
     assert Evidence.objects.get(id=item["id"]).status == "ready"
     assert Observation.objects.filter(evidence_id=item["id"]).count() == 2  # replaced, never doubled
     assert ProcessingRun.objects.count() == 2  # both readings stay on record
+
+
+def add_picture(client, case_id, **extra):
+    return client.post(
+        f"/api/cases/{case_id}/evidence",
+        {"kind": "image", "title": "P1", "file": SimpleUploadedFile("a.png", PNG, content_type="image/png"), **extra},
+        format="multipart",
+    ).json()
+
+
+def test_edit_time_reads_the_picture_again(lead, case_id):
+    from processing.mutation import ProcessingMutationService
+
+    item = add_picture(lead, case_id, recorded_at="2024-08-15T22:06:00+05:30")
+    ProcessingMutationService.process(item["id"])
+    url = f"/api/cases/{case_id}/evidence/{item['id']}/edit"
+    assert lead.post(url, {"recorded_at": "2022-08-15T22:06:00+05:30"}, format="json").status_code == 200
+    saved = Evidence.objects.get(id=item["id"])
+    assert saved.recorded_at.year == 2022 and saved.status == "queued"
+    ProcessingMutationService.process(item["id"])
+    assert Observation.objects.filter(evidence_id=item["id"]).first().starts_at.year == 2022
+    log = ActivityLog.objects.get(action="evidence.edited")
+    assert "2022" not in log.sentence and "P1" not in log.sentence  # no values in the log
+
+
+def test_edit_name_and_label_need_no_new_reading(lead, case_id):
+    from processing.mutation import ProcessingMutationService
+
+    item = add_statement(lead, case_id)
+    ProcessingMutationService.process(item["id"])
+    url = f"/api/cases/{case_id}/evidence/{item['id']}/edit"
+    response = lead.post(url, {"title": "Resident statement", "witness_label": "Witness 7"}, format="json")
+    assert response.status_code == 200
+    saved = Evidence.objects.get(id=item["id"])
+    assert (saved.title, saved.witness_label, saved.status) == ("Resident statement", "Witness 7", "ready")
+    assert Observation.objects.filter(evidence_id=item["id"]).count() == 2  # untouched
+    assert lead.post(url, {"title": "  "}, format="json").status_code == 400
+    assert lead.post(url, {"witness_label": ""}, format="json").status_code == 400
+    assert lead.post(url, {"recorded_at": "2022-08-15T22:06:00+05:30"}, format="json").status_code == 400
+    assert lead.post(url, {"camera_id": None}, format="json").status_code == 400
+
+
+def test_edit_camera_rules(lead, case_id):
+    from processing.mutation import ProcessingMutationService
+
+    camera = lead.post(f"/api/cases/{case_id}/cameras", {"name": "Door", "place": "Elm", "clock_correction_seconds": 0}, format="json").json()
+    item = add_picture(lead, case_id)
+    url = f"/api/cases/{case_id}/evidence/{item['id']}/edit"
+    assert lead.post(url, {"camera_id": camera["id"]}, format="json").status_code == 400  # still queued
+    ProcessingMutationService.process(item["id"])
+    assert lead.post(url, {"camera_id": "00000000-0000-0000-0000-000000000001"}, format="json").status_code == 400
+    assert lead.post(url, {"camera_id": camera["id"], "title": "Door photo"}, format="json").status_code == 200
+    saved = Evidence.objects.get(id=item["id"])
+    assert str(saved.camera_id) == camera["id"] and saved.title == "Door photo" and saved.status == "queued"
+
+
+def test_edit_needs_permission_and_membership(lead, viewer, other_lead, case_id):
+    item = add_statement(lead, case_id)
+    url = f"/api/cases/{case_id}/evidence/{item['id']}/edit"
+    assert other_lead.post(url, {"title": "x"}, format="json").status_code == 404
+    CaseMember.objects.create(case_id=case_id, user=make_user("v4@example.com", "Viewer"))
+    assert signed_in_client("v4@example.com").post(url, {"title": "x"}, format="json").status_code == 403
+    lead.post(f"/api/cases/{case_id}/evidence/{item['id']}/withdraw", {"reason": "Wrong"}, format="json")
+    assert lead.post(url, {"title": "x"}, format="json").status_code == 400  # withdrawn
