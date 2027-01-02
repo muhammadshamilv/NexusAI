@@ -10,7 +10,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-panel">
+      <header className="border-b border-line bg-panel print:hidden">
         <div className="mx-auto flex max-w-screen-2xl items-center justify-between px-6 py-3">
           <Link to="/cases" className="text-lg font-semibold text-ink">
             NexusAI

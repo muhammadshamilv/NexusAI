@@ -36,3 +36,20 @@ textarea {
 ::placeholder {
   color: #64748b;
 }
+
+/* On paper the dark look wastes ink, so print in black on white. */
+@media print {
+  :root {
+    --color-page: #ffffff;
+    --color-panel: #ffffff;
+    --color-raised: #f1f5f9;
+    --color-line: #cbd5e1;
+    --color-line-strong: #94a3b8;
+    --color-ink: #0f172a;
+    --color-body: #1e293b;
+    --color-muted: #475569;
+  }
+  html {
+    color-scheme: light;
+  }
+}

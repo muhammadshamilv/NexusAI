@@ -25,12 +25,12 @@ from dashboard.routes import DashboardRoute, HomeDashboardRoute
 from graph.routes import GraphRoute
 from registry.routes import ActivateRoute, ModelVersionListRoute, RegisterRoute
 from similarity.routes import SimilarCasesRoute
-from search.routes import SearchFeedbackRoute, SearchRoute
+from search.routes import SearchFeedbackRoute, SearchHelpRoute, SearchKeptRoute, SearchRoute
 from peoplelabel.routes import PersonLabelNextRoute, PersonLabelRecordRoute, PersonLabelSummaryRoute
 from colourcheck.routes import ColourCheckNextRoute, ColourCheckRecordRoute, ColourCheckSummaryRoute
 from correlation.routes import LinkListRoute, LinkRefreshRoute, LinkReviewRoute
 from observations.routes import ObservationListRoute
-from processing.routes import EvidenceRetryRoute
+from processing.routes import EvidenceEditRoute, EvidenceRetryRoute
 from evidence.routes import (
     CameraListRoute,
     EvidenceDetailRoute,
@@ -76,6 +76,7 @@ urlpatterns = [
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/file", EvidenceFileRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/withdraw", EvidenceWithdrawRoute.as_view()),
     path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/retry", EvidenceRetryRoute.as_view()),
+    path("api/cases/<uuid:case_id>/evidence/<uuid:evidence_id>/edit", EvidenceEditRoute.as_view()),
     path("api/cases/<uuid:case_id>/cameras", CameraListRoute.as_view()),
     path("api/cases/<uuid:case_id>/observations", ObservationListRoute.as_view()),
     path("api/cases/<uuid:case_id>/colour-checks/next", ColourCheckNextRoute.as_view()),
@@ -92,6 +93,8 @@ urlpatterns = [
     path("api/model-versions/<int:version_id>/activate", ActivateRoute.as_view()),
     path("api/cases/<uuid:case_id>/similar", SimilarCasesRoute.as_view()),
     path("api/cases/<uuid:case_id>/search", SearchRoute.as_view()),
+    path("api/cases/<uuid:case_id>/search-help", SearchHelpRoute.as_view()),
+    path("api/cases/<uuid:case_id>/search-kept", SearchKeptRoute.as_view()),
     path("api/cases/<uuid:case_id>/search/<uuid:search_id>/feedback", SearchFeedbackRoute.as_view()),
     path("api/cases/<uuid:case_id>/links", LinkListRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/refresh", LinkRefreshRoute.as_view()),

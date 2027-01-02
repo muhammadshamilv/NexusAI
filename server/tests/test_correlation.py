@@ -398,3 +398,53 @@ def test_the_ranker_never_puts_a_look_alike_colour_above_an_exact_one():
             return values["detection_confidence"]
 
     assert [l["b"]["id"] for l in find_links(statement, others, LikesGrey())] == ["white", "grey"]
+
+
+# ---- night and infrared video: no readable colour (rule 8) ----
+
+def test_a_night_video_gives_a_weak_link_from_kind_and_time_only():
+    when = dict(start=at(22, 0), end=at(22, 30))
+    night = seen(upper_colour="unknown", start=at(22, 10), end=at(22, 12))
+    assert compare(said(upper_colour="blue", **when), night) is None  # search and the plain rule never do this
+    result = compare(said(upper_colour="blue", **when), night, unreadable_links=True)
+    assert result["strength"] == "weak"
+    codes = [r["code"] for r in result["reasons"]]
+    assert "colour_unreadable" in codes and "time_closeness" in codes
+    assert result["values"]["attributes_compared"] == 0
+    assert result["score"] < 0.3  # it never ranks above a real match
+
+
+def test_the_night_rule_needs_agreeing_times_the_same_kind_and_a_colour_said():
+    said_blue = said(upper_colour="blue", start=at(22, 0), end=at(22, 30))
+    far = seen(upper_colour="unknown", start=at(18, 0), end=at(18, 1))
+    assert compare(said_blue, far, unreadable_links=True) is None  # times far apart
+    assert compare(said(upper_colour="blue"), seen(upper_colour="unknown", start=at(22)), unreadable_links=True) is None  # no time said
+    assert compare(said(cls="car", colour="black", start=at(22, 0), end=at(22, 30)),
+                   seen(upper_colour="unknown", start=at(22, 10)), unreadable_links=True) is None  # a car is not a person
+    assert compare(said(start=at(22, 0), end=at(22, 30)), seen(upper_colour="unknown", start=at(22, 10)), unreadable_links=True) is None  # nothing said to check
+    assert compare(said_blue, seen(upper_colour="mixed", start=at(22, 10)), unreadable_links=True) is None  # mixed is a reading, not "cannot read"
+    assert compare(said_blue, seen(start=at(22, 10)), unreadable_links=True) is None  # no reading at all
+
+
+def test_a_real_colour_still_beats_an_unreadable_one():
+    when = dict(start=at(22, 0), end=at(22, 30))
+    links = find_links([said(upper_colour="blue", **when)], [
+        seen(oid="dark", upper_colour="unknown", start=at(22, 10)),
+        seen(oid="blue", upper_colour="blue", start=at(22, 10)),
+    ])
+    assert [l["b"]["id"] for l in links][0] == "blue" and {l["b"]["id"] for l in links} == {"blue", "dark"}
+    assert next(l for l in links if l["b"]["id"] == "dark")["strength"] == "weak"
+
+
+def test_a_night_video_person_is_suggested_as_a_weak_link_through_the_whole_chain(lead, story):
+    Observation.objects.filter(id__in=[story["blue"].id, story["red"].id]).delete()
+    night = make_evidence(story["case"], story["user"], "video", "Night camera")
+    make_obs(night, "video", "person", {"upper_colour": "unknown"}, start=at(22, 5), end=at(22, 6))
+    story["said"].starts_at, story["said"].ends_at = at(22), at(22, 30)
+    story["said"].save()
+    assert CorrelationService.refresh(story["case_id"]) == 1
+    link = Link.objects.get()
+    assert link.strength == "weak" and link.labels["b"]["title"] == "Night camera"
+    assert any(r["code"] == "colour_unreadable" for r in link.reasons)
+    body = lead.get(f"/api/cases/{story['case_id']}/links").json()
+    assert [l["strength"] for l in body] == ["weak"]

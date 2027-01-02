@@ -19,6 +19,7 @@ RANK = {"strong": 0, "moderate": 1, "weak": 2}
 LOOKS_TOP = 10  # a person in the picture model's top 10 gets a "looks like your words" reason
 LOOKS_ADD = 5  # and the top 5 are shown even when the colours could not be compared
 LOOKS_BONUS = 0.25  # how much a good look can lift a result inside its strength group
+COLOUR_WORDS = {"upper_colour": "Top colour", "lower_colour": "Trousers colour", "colour": "Colour"}
 CLOTHING_NOTE = "clothing types like hoodie or jacket"
 
 
@@ -115,6 +116,42 @@ class FeedbackService:
             ActivityMutationService.record(actor_id, "search.feedback", CASE_ENTITY, case.id,
                                            f"Gave feedback on a search result in case {case.reference}", case_id=case.id)
         return {"id": str(row.id), "decision": row.decision, "note": row.note, "created_at": row.created_at}
+
+
+    @staticmethod
+    def kept(case_id) -> list[dict]:
+        """The search results a person accepted. For each result only the newest decision counts, so a result that
+        was accepted and later rejected is not kept. It reads feedback that is already stored and never edits it.
+        A search stores only codes for its reasons, so the reasons are written again from the search words and the
+        evidence as it is now (with any colour a person checked)."""
+        newest: dict = {}
+        rows = SearchFeedback.objects.filter(search__case_id=case_id, observation__isnull=False).select_related("search", "user", "observation__evidence")
+        for row in rows.order_by("-created_at"):
+            newest.setdefault(row.observation_id, row)
+        checks = checked_colours(case_id)
+        out = []
+        for row in newest.values():
+            obs = row.observation
+            if row.decision != "relevant" or obs.evidence.withdrawn_at is not None:
+                continue
+            item = _item(obs, checks)
+            reasons = []
+            for name, word in COLOUR_WORDS.items():
+                wanted = (row.search.understood.get("attributes") or {}).get(name)
+                found = item["attributes"].get(name)
+                seen = found.get("value") if isinstance(found, dict) else None
+                if not wanted or seen in (None, "", "unknown", "mixed"):
+                    continue
+                ok = wanted == seen
+                reasons.append({"kind": "support" if ok else "conflict", "supports": ok,
+                                "text": f"{word}: your search says {wanted}, and the {obs.source} shows {seen}"})
+            out.append({
+                "id": str(row.id), "observation_id": str(obs.id), "query": row.search.query,
+                "summary": _describe(item), "evidence": {"title": obs.evidence.title, "kind": obs.source},
+                "starts_at": obs.starts_at, "ends_at": obs.ends_at, "strength": row.values.get("strength", "weak"),
+                "reasons": reasons, "decided_by": row.user.name, "decided_at": row.created_at, "note": row.note,
+            })
+        return sorted(out, key=lambda r: (r["starts_at"] is None, r["starts_at"]))
 
 
 class SearchService:

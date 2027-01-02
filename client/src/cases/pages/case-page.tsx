@@ -11,13 +11,14 @@ import { Dashboard } from '../../dashboard/pages/overview-tab.tsx'
 import { DescribePeopleTab } from '../../peoplelabel/pages/describe-people-tab.tsx'
 import { CheckColoursTab } from '../../colourcheck/pages/check-colours-tab.tsx'
 import { LinksTab, type LinkFilter } from '../../correlation/pages/links-tab.tsx'
+import { FindingsTab } from '../../correlation/pages/findings-tab.tsx'
 import { EvidenceTab } from '../../evidence/pages/evidence-tab.tsx'
 import { SimilarCases } from '../../similarity/pages/similar-cases.tsx'
 import { GraphTab } from '../../graph/pages/graph-tab.tsx'
 import { TimelineTab } from '../../timeline/pages/timeline-tab.tsx'
 import { StatusBadge } from './status-badge.tsx'
 
-const TABS = ['Overview', 'Evidence', 'Links', 'Graph', 'Timeline', 'Check colours', 'Describe people'] as const
+const TABS = ['Overview', 'Evidence', 'Links', 'Findings', 'Graph', 'Timeline', 'Check colours', 'Describe people'] as const
 
 export function CasePage() {
   const { caseId = '' } = useParams()
@@ -66,7 +67,7 @@ export function CasePage() {
           </div>
         </div>
         {canManage && (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 print:hidden">
             {archived ? (
               <button type="button" disabled={restore.isPending} onClick={() => restore.mutate()} className={buttonClass}>
                 <ArchiveRestore className="size-4" aria-hidden /> Restore case
@@ -135,7 +136,7 @@ export function CasePage() {
         </p>
       )}
 
-      <div className="mb-6 flex gap-1 border-b border-line">
+      <div className="mb-6 flex gap-1 border-b border-line print:hidden">
         {TABS.map((name) => (
           <button
             key={name}
@@ -184,6 +185,7 @@ export function CasePage() {
       {tab === 'Links' && (
         <LinksTab key={linkFilter} initialFilter={linkFilter} caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} canSearch={can(me.data?.permissions, 'analysis.search')} closed={closed || archived} />
       )}
+      {tab === 'Findings' && <FindingsTab caseId={caseId} />}
       {tab === 'Describe people' && (
         <DescribePeopleTab caseId={caseId} canReview={can(me.data?.permissions, 'analysis.review')} closed={closed || archived} />
       )}

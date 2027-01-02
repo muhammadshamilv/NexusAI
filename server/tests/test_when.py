@@ -94,3 +94,21 @@ def test_read_facts_gives_plain_json():
     facts = read_facts("At 9 pm near Main Road.", [{"tag": "PLACE", "text": "Main Road", "start": 13, "end": 22,
                                                      "confidence": 0.9}], INCIDENT)
     assert facts["times"][0]["from"].startswith("2026-12-28T21:00") and facts["places"][0]["text"] == "Main Road"
+
+
+def test_minutes_past_and_to_are_read_as_clock_times():
+    (t,) = find_times("At about five past ten at night I was at my door.", INCIDENT)
+    assert local(t["from"]) == "2026-12-28 21:50" and local(t["to"]) == "2026-12-28 22:20" and t["approximate"]
+    (t,) = find_times("It was twenty past three in the afternoon.", INCIDENT)
+    assert local(t["from"]) == "2026-12-28 15:20" and not t["approximate"]
+    (t,) = find_times("He left at ten to five in the evening.", INCIDENT)
+    assert local(t["from"]) == "2026-12-28 16:50"
+    (t,) = find_times("at twenty-five past six in the morning", INCIDENT)
+    assert local(t["from"]) == "2026-12-28 06:25"
+    (t,) = find_times("at ten to one at night", INCIDENT)
+    assert local(t["from"]) == "2026-12-28 00:50"  # not 12 hours off, and not the hour before midnight
+
+
+def test_words_that_only_look_like_a_time_are_not_read_as_one():
+    assert find_times("About ten to fifteen people walked past five men.", INCIDENT) == []
+    assert find_times("He walked past five people.", INCIDENT) == []
