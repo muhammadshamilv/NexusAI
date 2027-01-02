@@ -2,9 +2,10 @@ import { Eye, Search } from 'lucide-react'
 import { useState } from 'react'
 import { STRENGTH_STYLE, STRENGTH_WORD, timeRange } from '../../correlation/config/utils.ts'
 import { ReasonLine } from '../../correlation/pages/reason-line.tsx'
-import { SeeIt } from '../../correlation/pages/see-it.tsx'
+import { SeeIt, SeeScene } from '../../correlation/pages/see-it.tsx'
+import { TONES } from '../../evidence/config/utils.ts'
 import { useSearch, useSearchFeedback, useSearchHelp } from '../config/hooks.ts'
-import type { FeedbackDecision, SearchHelp, SearchResult } from '../config/models.ts'
+import type { CombinedResult, FeedbackDecision, SearchHelp, SearchResult } from '../config/models.ts'
 
 // Shown only while a case has nothing to suggest from yet.
 const EXAMPLES = ['person in a blue hoodie', 'black backpack', 'white car', 'person in a red top and black trousers']
@@ -93,6 +94,85 @@ function ResultCard({ caseId, r, searchId, canReview }: { caseId: string; r: Sea
   )
 }
 
+
+// Things of one sentence found together. One Accept or Reject decides both, and one video shows both boxed.
+function CombinedCard({ caseId, c, searchId, canReview }: { caseId: string; c: CombinedResult; searchId: string | null; canReview: boolean }) {
+  const send = useSearchFeedback(caseId)
+  const [seeing, setSeeing] = useState(false)
+  const [chosen, setChosen] = useState<FeedbackDecision | null>(null)
+  const when = timeRange(c.starts_at, c.ends_at)
+  async function decide(decision: FeedbackDecision) {
+    if (!searchId) return
+    for (const part of c.parts) await send.mutateAsync({ searchId, observation_id: part.observation_id, decision, note: '' })
+    setChosen(decision)
+  }
+  return (
+    <article className={`space-y-3 rounded-xl border border-brand-400/40 bg-raised/40 p-3 ${chosen === 'irrelevant' ? 'opacity-50' : ''}`} aria-label="Found together">
+      <header className="px-1">
+        <p className="text-xs uppercase tracking-wide text-muted">
+          {c.evidence.kind === 'image' ? 'Picture' : 'Video'} · {c.evidence.title}
+          {when ? ` · ${when}` : ''}
+        </p>
+        <p className="text-ink">{c.parts.map((p) => p.summary).join(' + ')}</p>
+      </header>
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        <button
+          type="button"
+          onClick={() => setSeeing(!seeing)}
+          className="flex items-center gap-1.5 rounded-md border border-brand-400/50 px-3 py-1.5 text-sm font-medium text-brand-300 hover:bg-raised"
+        >
+          <Eye className="size-4" aria-hidden /> {seeing ? 'Hide the scene' : 'See the whole scene'}
+        </button>
+        {canReview && searchId && (
+          <>
+            <button
+              type="button"
+              disabled={send.isPending || chosen === 'relevant'}
+              onClick={() => void decide('relevant')}
+              className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              Accept scene
+            </button>
+            <button
+              type="button"
+              disabled={send.isPending || chosen === 'irrelevant'}
+              onClick={() => void decide('irrelevant')}
+              className="rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-body hover:bg-raised disabled:opacity-50"
+            >
+              Reject scene
+            </button>
+          </>
+        )}
+        <span className="text-xs text-muted">{chosen === 'relevant' ? 'Accepted. Both are on the Findings tab.' : chosen ? 'Saved' : 'Suggestion only, not confirmed'}</span>
+        {send.isError && <span className="text-sm text-red-300">{send.error.message}</span>}
+      </div>
+      {seeing && (
+        <div className="rounded-md bg-page p-3">
+          <SeeScene caseId={caseId} evidenceId={c.evidence_id} things={c.parts.map((p) => ({ observationId: p.observation_id, label: p.summary }))} />
+        </div>
+      )}
+      <ul className="space-y-1.5">
+        {c.parts.map((p, i) => (
+          <li key={p.observation_id} className="rounded-md bg-page px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className={`size-2.5 rounded-full ${TONES[i % TONES.length].dot}`} aria-hidden />
+              <span className="text-ink">{p.summary}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STRENGTH_STYLE[p.strength]}`}>{STRENGTH_WORD[p.strength]}</span>
+            </div>
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs text-muted hover:text-body">Why</summary>
+              <ul className="mt-1.5 space-y-1.5">
+                {p.reasons.map((reason) => (
+                  <ReasonLine key={`${reason.code}-${reason.text}`} reason={reason} />
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </article>
+  )
+}
 
 const chip = 'rounded-full border border-line-strong px-3 py-1 text-body hover:bg-raised disabled:opacity-50'
 
@@ -230,7 +310,22 @@ export function SearchPanel({ caseId, canSearch, canReview }: { caseId: string; 
           ))}
           {answer.notice && <p className="text-sm text-muted">{answer.notice}</p>}
           {answer.message && <p className="rounded-lg border border-line bg-panel p-4 text-muted">{answer.message}</p>}
-          {answer.results.length > 0 && <p className="text-sm text-muted">{answer.results.length} possible match{answer.results.length === 1 ? '' : 'es'}, best first. Suggestions, not facts.</p>}
+          {answer.combined.length > 0 && (
+            <>
+              <p className="text-sm font-medium uppercase tracking-wide text-muted">
+                Best matches · {answer.combined.length} found together at the same moment
+              </p>
+              {answer.combined.map((c) => (
+                <CombinedCard key={c.parts.map((p) => p.observation_id).join('-')} caseId={caseId} c={c} searchId={answer.search_id} canReview={canReview} />
+              ))}
+            </>
+          )}
+          {answer.results.length > 0 && (
+            <p className="text-sm text-muted">
+              {answer.combined.length > 0 ? 'Other matches, one thing each: ' : ''}
+              {answer.results.length} possible match{answer.results.length === 1 ? '' : 'es'}, best first. Suggestions, not facts.
+            </p>
+          )}
           {answer.results.map((r) => (
             <ResultCard key={r.observation_id} caseId={caseId} r={r} searchId={answer.search_id} canReview={canReview} />
           ))}
