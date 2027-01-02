@@ -2,6 +2,8 @@ import type { Link, Strength } from './models.ts'
 
 export const linkKeys = {
   list: (caseId: string) => ['cases', caseId, 'links'] as const,
+  // Under the list key, so anything that refreshes the links refreshes the scenes too.
+  scenes: (caseId: string) => ['cases', caseId, 'links', 'scenes'] as const,
 }
 
 export const STRENGTH_WORD: Record<Strength, string> = { strong: 'Strong', moderate: 'Moderate', weak: 'Weak' }

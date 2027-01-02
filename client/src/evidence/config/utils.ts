@@ -75,3 +75,13 @@ export function boxAt(o: Observation, t: number): number[] | null {
   for (const s of b.samples) if (Math.abs(s[0] - t) < Math.abs(best[0] - t)) best = s
   return [best[1], best[2], best[3], best[4], b.width, b.height]
 }
+
+// One colour for each thing when several are boxed at once (a whole scene).
+export const TONES = [
+  { border: 'border-emerald-400', label: 'bg-emerald-700', dot: 'bg-emerald-400' },
+  { border: 'border-sky-400', label: 'bg-sky-700', dot: 'bg-sky-400' },
+  { border: 'border-amber-400', label: 'bg-amber-700', dot: 'bg-amber-400' },
+  { border: 'border-fuchsia-400', label: 'bg-fuchsia-700', dot: 'bg-fuchsia-400' },
+  { border: 'border-rose-400', label: 'bg-rose-700', dot: 'bg-rose-400' },
+  { border: 'border-violet-400', label: 'bg-violet-700', dot: 'bg-violet-400' },
+]
