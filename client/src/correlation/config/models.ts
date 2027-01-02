@@ -33,3 +33,17 @@ export type Link = {
   decision_count: number
   created_at: string
 }
+
+// Links whose details agree on the same moment of one video or picture (worked out by the server).
+export type Scene = {
+  id: string
+  evidence_a_id: string
+  evidence_b_id: string
+  link_ids: string[]
+  detail_count: number
+  together: number // the most details on ONE person or vehicle (one box in the video)
+  thing_count: number
+  score: number
+  starts_at: string | null
+  ends_at: string | null
+}

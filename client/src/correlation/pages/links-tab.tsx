@@ -2,15 +2,17 @@ import { CircleAlert, Eye, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { SearchPanel } from '../../search/pages/search-tab.tsx'
 import { ReasonLine } from './reason-line.tsx'
-import { SeeIt } from './see-it.tsx'
+import { SeeIt, SeeScene } from './see-it.tsx'
+import { TONES } from '../../evidence/config/utils.ts'
 import { formatDateTime } from '../../cases/config/utils.ts'
-import { useLinks, useRefreshLinks, useReviewLink } from '../config/hooks.ts'
-import type { Link, Strength } from '../config/models.ts'
+import { useLinks, useRefreshLinks, useReviewLink, useReviewLinks, useScenes } from '../config/hooks.ts'
+import type { Link, Scene, Strength } from '../config/models.ts'
 import { isRejected, STRENGTH_STYLE, STRENGTH_WORD, timeRange } from '../config/utils.ts'
 
-function LinkCard({ caseId, link, canReview, pending, onDecide }: {
+function LinkCard({ caseId, link, canReview, pending, onDecide, showStatement = false }: {
   caseId: string
   link: Link
+  showStatement?: boolean
   canReview: boolean
   pending: boolean
   onDecide: (decision: 'relevant' | 'irrelevant') => void
@@ -43,6 +45,12 @@ function LinkCard({ caseId, link, canReview, pending, onDecide }: {
         )}
       </div>
 
+      {showStatement && (
+        <p className="mb-2 text-sm text-ink">
+          <span className="text-xs uppercase tracking-wide text-muted">Statement says </span>
+          &ldquo;{link.labels.a.text}&rdquo;
+        </p>
+      )}
       <div>
         <div className="rounded-md bg-page p-3 text-sm">
           <p className="text-xs uppercase tracking-wide text-muted">
@@ -125,6 +133,163 @@ function groupLinks(links: Link[]): Group[] {
   return list.sort((x, y) => RANK[x.links[0].strength] - RANK[y.links[0].strength] || y.links[0].score - x.links[0].score)
 }
 
+type ShownScene = { scene: Scene; links: Link[]; details: string[] }
+
+const SCENES_AT_FIRST = 3
+
+// One short line for one match inside a scene. The reasons wait behind "Why".
+function SceneRow({ link, tone, canReview, pending, onDecide }: {
+  link: Link
+  tone: number
+  canReview: boolean // true only while the person has chosen to decide one by one
+  pending: boolean
+  onDecide: (decision: 'relevant' | 'irrelevant') => void
+}) {
+  const accepted = link.decision === 'relevant'
+  const rejected = isRejected(link)
+  return (
+    <li className="rounded-md bg-page px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className={`size-2.5 rounded-full ${TONES[tone % TONES.length].dot}`} aria-hidden />
+        <span className="text-ink">&ldquo;{link.labels.a.text}&rdquo;</span>
+        <span className="text-muted">→ {link.labels.b.summary}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STRENGTH_STYLE[link.strength]}`}>{STRENGTH_WORD[link.strength]}</span>
+        <span className="text-xs text-muted">{accepted ? 'Accepted' : rejected ? 'Rejected' : 'Suggestion'}</span>
+        {canReview && (
+          <span className="ml-auto flex gap-1.5">
+            <button
+              type="button"
+              disabled={pending || accepted}
+              onClick={() => onDecide('relevant')}
+              className="rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              disabled={pending || rejected}
+              onClick={() => onDecide('irrelevant')}
+              className="rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-body hover:bg-raised disabled:opacity-50"
+            >
+              Reject
+            </button>
+          </span>
+        )}
+      </div>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-xs text-muted hover:text-body">Why</summary>
+        <ul className="mt-1.5 space-y-1.5">
+          {link.reasons.map((reason) => (
+            <ReasonLine key={`${reason.code}-${reason.text}`} reason={reason} />
+          ))}
+        </ul>
+      </details>
+    </li>
+  )
+}
+
+// Details of one statement that match the same moment of one video. One button plays it with every matched thing boxed,
+// and one Accept or Reject decides the whole scene. "Decide one by one" shows a button on each line instead.
+function SceneCard({ caseId, shown, canReview, pending, onDecideMany, onDecide }: {
+  caseId: string
+  shown: ShownScene
+  canReview: boolean
+  pending: boolean
+  onDecideMany: (linkIds: string[], decision: 'relevant' | 'irrelevant') => void
+  onDecide: (linkId: string, decision: 'relevant' | 'irrelevant') => void
+}) {
+  const { scene, links, details } = shown
+  const first = links[0]
+  const when = timeRange(scene.starts_at, scene.ends_at)
+  const [seeing, setSeeing] = useState(false)
+  const [oneByOne, setOneByOne] = useState(false)
+  // One box for each thing seen. Its label is every statement phrase that matched it.
+  const things = new Map<string, Link[]>()
+  for (const link of links) things.set(link.observation_b_id ?? link.id, [...(things.get(link.observation_b_id ?? link.id) ?? []), link])
+  const toneOf = new Map([...things.keys()].map((id, i) => [id, i]))
+  const boxes = [...things.entries()].map(([id, ls]) => ({
+    observationId: ls[0].observation_b_id,
+    label: [...new Set(ls.map((l) => l.labels.a.text))].join(' + '),
+    id,
+  }))
+  const ids = links.map((l) => l.id)
+  const accepted = links.filter((l) => l.decision === 'relevant').length
+  const status = accepted === links.length ? 'Scene accepted' : accepted > 0 ? `${accepted} of ${links.length} accepted` : 'Suggestion only, not confirmed'
+  return (
+    <section className={`space-y-3 rounded-xl border p-3 ${accepted === links.length ? 'border-emerald-500/60 bg-raised/40' : 'border-brand-400/40 bg-raised/40'}`}>
+      <header className="px-1">
+        <p className="text-xs uppercase tracking-wide text-muted">
+          Scene · {first.labels.a.title} with {first.labels.b.title}
+          {when ? ` · ${when}` : ''}
+        </p>
+        <p className="text-ink">{details.map((d) => `“${d}”`).join(' · ')}</p>
+      </header>
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        <button
+          type="button"
+          onClick={() => setSeeing(!seeing)}
+          className="flex items-center gap-1.5 rounded-md border border-brand-400/50 px-3 py-1.5 text-sm font-medium text-brand-300 hover:bg-raised"
+        >
+          <Eye className="size-4" aria-hidden /> {seeing ? 'Hide the scene' : 'See the whole scene'}
+        </button>
+        {canReview && (
+          <>
+            <button
+              type="button"
+              disabled={pending || accepted === links.length}
+              onClick={() => onDecideMany(ids, 'relevant')}
+              className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              Accept scene
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onDecideMany(ids, 'irrelevant')}
+              className="rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-body hover:bg-raised disabled:opacity-50"
+            >
+              Reject scene
+            </button>
+            <button type="button" onClick={() => setOneByOne(!oneByOne)} className="text-sm font-medium text-brand-400 hover:underline">
+              {oneByOne ? 'Decide the scene as one' : 'Decide one by one'}
+            </button>
+          </>
+        )}
+        <span className="text-xs text-muted">{status}</span>
+      </div>
+      {seeing && (
+        <div className="rounded-md bg-page p-3">
+          <SeeScene caseId={caseId} evidenceId={first.evidence_b_id} things={boxes} />
+        </div>
+      )}
+      <ul className="space-y-1.5">
+        {links.map((link) => (
+          <SceneRow
+            key={link.id}
+            link={link}
+            tone={toneOf.get(link.observation_b_id ?? link.id) ?? 0}
+            canReview={canReview && oneByOne}
+            pending={pending}
+            onDecide={(d) => onDecide(link.id, d)}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// Keep only the scenes that still have two different details after the filter and the rejected links are applied.
+function showScenes(scenes: Scene[], links: Link[]): ShownScene[] {
+  const byId = new Map(links.map((l) => [l.id, l]))
+  const result: ShownScene[] = []
+  for (const scene of scenes) {
+    const inScene = scene.link_ids.map((id) => byId.get(id)).filter((l): l is Link => !!l)
+    const details = [...new Set(inScene.map((l) => l.labels.a.text))]
+    if (new Set(inScene.map((l) => l.observation_a_id)).size >= 2) result.push({ scene, links: inScene, details })
+  }
+  return result
+}
+
 function LinkGroup({ caseId, group, canReview, pending, onDecide }: {
   caseId: string
   group: Group
@@ -164,10 +329,14 @@ const FILTERS: { key: LinkFilter; name: string }[] = [
 
 function LinksList({ caseId, canReview, closed, initialFilter }: { caseId: string; canReview: boolean; closed: boolean; initialFilter: LinkFilter }) {
   const links = useLinks(caseId)
+  const scenesQuery = useScenes(caseId)
   const refresh = useRefreshLinks(caseId)
   const review = useReviewLink(caseId)
+  const reviewMany = useReviewLinks(caseId)
   const [showRejected, setShowRejected] = useState(false)
   const [filter, setFilter] = useState<LinkFilter>(initialFilter)
+  const [moreScenes, setMoreScenes] = useState(false)
+  const [showSingles, setShowSingles] = useState(false)
 
   if (links.isPending) return <p className="text-muted">Loading links…</p>
   if (links.isError) return <p className="text-red-300">{links.error.message}</p>
@@ -178,7 +347,14 @@ function LinksList({ caseId, canReview, closed, initialFilter }: { caseId: strin
   )
   const rejectedCount = all.filter(isRejected).length
   const canDecide = canReview && !closed
-  const error = review.error ?? refresh.error
+  const scenes = showScenes(scenesQuery.data ?? [], shown)
+  const shownScenes = moreScenes ? scenes : scenes.slice(0, SCENES_AT_FIRST)
+  const inScenes = new Set(scenes.flatMap((s) => s.links.map((l) => l.id)))
+  const singles = shown.filter((l) => !inScenes.has(l.id))
+  const strongSingles = singles.filter((l) => l.strength === 'strong').length
+  // With scenes on top, single details wait behind one button. With no scene there is nothing to hide them for.
+  const singlesOpen = scenes.length === 0 || showSingles
+  const error = review.error ?? reviewMany.error ?? refresh.error
 
   return (
     <div>
@@ -242,18 +418,53 @@ function LinksList({ caseId, canReview, closed, initialFilter }: { caseId: strin
               {filter === 'accepted' ? 'You have not accepted any link yet.' : 'Nothing is waiting for you.'}
             </p>
           )}
-          <div className="space-y-6">
-            {groupLinks(shown).map((group) => (
-              <LinkGroup
-                key={group.key}
-                caseId={caseId}
-                group={group}
-                canReview={canDecide}
-                pending={review.isPending}
-                onDecide={(linkId, decision) => review.mutate({ linkId, decision })}
-              />
-            ))}
-          </div>
+          {scenes.length > 0 && (
+            <div className="mb-6 space-y-3">
+              <h3 className="text-sm font-medium uppercase tracking-wide text-muted">
+                Best matches · {scenes.length} scene{scenes.length === 1 ? '' : 's'} where several details agree
+              </h3>
+              {shownScenes.map((s) => (
+                <SceneCard
+                  key={s.scene.id}
+                  caseId={caseId}
+                  shown={s}
+                  canReview={canDecide}
+                  pending={review.isPending || reviewMany.isPending}
+                  onDecideMany={(linkIds, decision) => reviewMany.mutate({ linkIds, decision })}
+                  onDecide={(linkId, decision) => review.mutate({ linkId, decision })}
+                />
+              ))}
+              {scenes.length > SCENES_AT_FIRST && (
+                <button type="button" onClick={() => setMoreScenes(!moreScenes)} className="text-sm font-medium text-brand-400 hover:underline">
+                  {moreScenes ? 'Show fewer scenes' : `Show ${scenes.length - SCENES_AT_FIRST} more scenes`}
+                </button>
+              )}
+            </div>
+          )}
+          {scenes.length > 0 && singles.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSingles(!showSingles)}
+              className="mb-4 rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-medium text-body hover:bg-raised"
+            >
+              {showSingles ? 'Hide' : 'Show'} {singles.length} single-detail match{singles.length === 1 ? '' : 'es'}
+              {strongSingles > 0 ? ` (${strongSingles} strong)` : ''}
+            </button>
+          )}
+          {singlesOpen && (
+            <div className="space-y-6">
+              {groupLinks(singles).map((group) => (
+                <LinkGroup
+                  key={group.key}
+                  caseId={caseId}
+                  group={group}
+                  canReview={canDecide}
+                  pending={review.isPending}
+                  onDecide={(linkId, decision) => review.mutate({ linkId, decision })}
+                />
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

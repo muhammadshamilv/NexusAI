@@ -28,7 +28,7 @@ from similarity.routes import SimilarCasesRoute
 from search.routes import SearchFeedbackRoute, SearchHelpRoute, SearchKeptRoute, SearchRoute
 from peoplelabel.routes import PersonLabelNextRoute, PersonLabelRecordRoute, PersonLabelSummaryRoute
 from colourcheck.routes import ColourCheckNextRoute, ColourCheckRecordRoute, ColourCheckSummaryRoute
-from correlation.routes import LinkListRoute, LinkRefreshRoute, LinkReviewRoute
+from correlation.routes import LinkListRoute, LinkRefreshRoute, LinkReviewRoute, SceneListRoute
 from observations.routes import ObservationListRoute
 from processing.routes import EvidenceEditRoute, EvidenceRetryRoute
 from evidence.routes import (
@@ -97,6 +97,7 @@ urlpatterns = [
     path("api/cases/<uuid:case_id>/search-kept", SearchKeptRoute.as_view()),
     path("api/cases/<uuid:case_id>/search/<uuid:search_id>/feedback", SearchFeedbackRoute.as_view()),
     path("api/cases/<uuid:case_id>/links", LinkListRoute.as_view()),
+    path("api/cases/<uuid:case_id>/links/scenes", SceneListRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/refresh", LinkRefreshRoute.as_view()),
     path("api/cases/<uuid:case_id>/links/<uuid:link_id>/review", LinkReviewRoute.as_view()),
 ]

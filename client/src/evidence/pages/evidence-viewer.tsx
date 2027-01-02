@@ -2,7 +2,7 @@ import { Maximize, Minimize } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useEvidenceDetail } from '../config/hooks.ts'
 import type { Facts, Observation } from '../config/models.ts'
-import { boxAt, clock, describe, fileUrl, observedAt } from '../config/utils.ts'
+import { boxAt, clock, describe, fileUrl, observedAt, TONES } from '../config/utils.ts'
 
 // A statement with the words the AI found highlighted. A negated one says "not".
 function StatementView({ text, found }: { text: string; found: Observation[] }) {
@@ -75,14 +75,15 @@ function StatementFacts({ facts }: { facts: Facts }) {
   )
 }
 
-export function Box({ box, name, dashed }: { box: number[]; name: string; dashed?: boolean }) {
+export function Box({ box, name, dashed, tone = 0 }: { box: number[]; name: string; dashed?: boolean; tone?: number }) {
   const [x1, y1, x2, y2, w, h] = box
+  const colour = TONES[tone % TONES.length]
   return (
     <div
-      className={`pointer-events-none absolute border-2 ${dashed ? 'border-dashed' : ''} border-emerald-400`}
+      className={`pointer-events-none absolute border-2 ${dashed ? 'border-dashed' : ''} ${colour.border}`}
       style={{ left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%` }}
     >
-      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-emerald-700 px-1 text-xs text-white">{name}</span>
+      <span className={`absolute -top-5 left-0 whitespace-nowrap rounded px-1 text-xs text-white ${colour.label}`}>{name}</span>
     </div>
   )
 }
